@@ -1,0 +1,11 @@
+size,train_n,test_n,recommended_menu_id,recommended,popular_menu_id,popular,recommended_covered,popular_covered,recommended_coverage,popular_coverage,both,gained,lost,neither,difference_pp,lower_pp,upper_pp
+1,4000,1000,1020,Fatty Tuna,1020,Fatty Tuna,666,666,0.666,0.666,666,0,0,334,0,0,0
+2,4000,1000,508,"Shrimp, Fatty Tuna",892,"Tuna, Fatty Tuna",836,770,0.836,0.77,710,126,60,104,6.6000000000000005,4,9.1
+3,4000,1000,252,"Shrimp, Sea Eel, Fatty Tuna",860,"Tuna, Sea Urchin, Fatty Tuna",937,874,0.937,0.874,822,115,52,11,6.3,3.6999999999999997,8.702499999999986
+4,4000,1000,124,"Shrimp, Sea Eel, Tuna, Fatty Tuna",844,"Tuna, Sea Urchin, Salmon Roe, Fatty Tuna",973,927,0.973,0.927,903,70,24,3,4.6,2.7,6.4
+5,4000,1000,108,"Shrimp, Sea Eel, Tuna, Salmon Roe, Fatty Tuna",588,"Sea Eel, Tuna, Sea Urchin, Salmon Roe, Fatty Tuna",994,971,0.994,0.971,968,26,3,3,2.3,1.2975,3.3000000000000003
+6,4000,1000,170,"Shrimp, Sea Eel, Squid, Salmon Roe, Fatty Tuna, Tuna Roll",76,"Shrimp, Sea Eel, Tuna, Sea Urchin, Salmon Roe, Fatty Tuna",999,997,0.999,0.997,996,3,1,0,0.2,-0.2,0.6
+7,4000,1000,42,"Shrimp, Sea Eel, Tuna, Squid, Salmon Roe, Fatty Tuna, Tuna Roll",12,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Fatty Tuna",1000,1000,1,1,1000,0,0,0,0,0,0
+8,4000,1000,4,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Egg, Fatty Tuna",10,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Fatty Tuna, Tuna Roll",1000,1000,1,1,1000,0,0,0,0,0,0
+9,4000,1000,2,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Egg, Fatty Tuna, Tuna Roll",2,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Egg, Fatty Tuna, Tuna Roll",1000,1000,1,1,1000,0,0,0,0,0,0
+10,4000,1000,1,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Egg, Fatty Tuna, Tuna Roll, Cucumber Roll",1,"Shrimp, Sea Eel, Tuna, Squid, Sea Urchin, Salmon Roe, Egg, Fatty Tuna, Tuna Roll, Cucumber Roll",1000,1000,1,1,1000,0,0,0,0,0,0

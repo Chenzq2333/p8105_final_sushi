@@ -1,0 +1,22 @@
+name: "sushi-for-the-table"
+output_dir: "../docs"
+navbar:
+  title: "What Should We Order?"
+  left:
+    - text: "Findings"
+      href: index.html
+    - text: "Ten-dish menu"
+      href: planner.html
+    - text: "100-dish menu"
+      href: catalog.html
+    - text: "Report"
+      href: report.html
+  right:
+    - text: "GitHub"
+      href: https://github.com/Chenzq2333/p8105_final_sushi
+output:
+  html_document:
+    theme: cerulean
+    css: planner.css
+    highlight: null
+    mathjax: null

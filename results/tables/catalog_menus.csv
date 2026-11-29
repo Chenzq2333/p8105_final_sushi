@@ -1,0 +1,21 @@
+strategy,size,method,exact,certificate,coverage_ceiling,item_ids,dishes,observed,predicted_only,covered,total,upper,unknown,confirmed_uncovered
+Popularity,1,Individual reach,TRUE,All menus compared,4317,19,Mildly Fatty Tuna,831,3486,4317,5000,4874,4043,126
+Popularity,2,Individual reach,FALSE,Not certified,4758,19 37,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions,1216,3149,4365,5000,4998,3782,2
+Popularity,3,Individual reach,FALSE,Not certified,4871,19 37 8,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna,2065,2434,4499,5000,5000,2935,0
+Popularity,4,Individual reach,FALSE,Not certified,4991,19 37 8 61,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll,2182,2323,4505,5000,5000,2818,0
+Popularity,5,Individual reach,FALSE,Not certified,4992,19 37 8 61 2,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll | Tuna,2852,1731,4583,5000,5000,2148,0
+Popularity,6,Individual reach,FALSE,Not certified,4993,19 37 8 61 2 9,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll | Tuna | Ama Shrimp,3327,1490,4817,5000,5000,1673,0
+Popularity,7,Individual reach,FALSE,Not certified,4994,19 37 8 61 2 9 47,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll | Tuna | Ama Shrimp | King Crab,3450,1383,4833,5000,5000,1550,0
+Popularity,8,Individual reach,FALSE,Not certified,4992,19 37 8 61 2 9 47 15,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll | Tuna | Ama Shrimp | King Crab | Salmon,3717,1126,4843,5000,5000,1283,0
+Popularity,9,Individual reach,FALSE,Not certified,4994,19 37 8 61 2 9 47 15 22,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll | Tuna | Ama Shrimp | King Crab | Salmon | Crab,3901,948,4849,5000,5000,1099,0
+Popularity,10,Individual reach,FALSE,Not certified,4995,19 37 8 61 2 9 47 15 22 0,Mildly Fatty Tuna | Minced Fatty Tuna with Scallions | Fatty Tuna | Minced Fatty Tuna and Scallion Roll | Tuna | Ama Shrimp | King Crab | Salmon | Crab | Shrimp,4189,713,4902,5000,5000,811,0
+Joint coverage,1,Exhaustive search,TRUE,All menus compared,4317,19,Mildly Fatty Tuna,831,3486,4317,5000,4874,4043,126
+Joint coverage,2,Exhaustive search,TRUE,All menus compared,4758,0 19,Shrimp | Mildly Fatty Tuna,1865,2893,4758,5000,4994,3129,6
+Joint coverage,3,Exhaustive search,TRUE,All menus compared,4871,0 1 19,Shrimp | Sea Eel | Mildly Fatty Tuna,2580,2291,4871,5000,5000,2420,0
+Joint coverage,4,Forward addition + improving swaps,FALSE,Not certified,4991,0 6 2 1,Shrimp | Salmon Roe | Tuna | Sea Eel,3239,1699,4938,5000,4999,1760,1
+Joint coverage,5,Forward addition,FALSE,Not certified,4992,0 6 2 1 7,Shrimp | Salmon Roe | Tuna | Sea Eel | Egg,3554,1417,4971,5000,5000,1446,0
+Joint coverage,6,Forward addition,FALSE,Not certified,4993,0 6 2 1 7 3,Shrimp | Salmon Roe | Tuna | Sea Eel | Egg | Squid,3849,1134,4983,5000,5000,1151,0
+Joint coverage,7,Forward addition,FALSE,Not certified,4994,0 6 2 1 7 3 8,Shrimp | Salmon Roe | Tuna | Sea Eel | Egg | Squid | Fatty Tuna,4118,871,4989,5000,5000,882,0
+Joint coverage,8,Forward addition,TRUE,Single-option dish enumeration,4992,0 6 2 1 7 3 8 26,Shrimp | Salmon Roe | Tuna | Sea Eel | Egg | Squid | Fatty Tuna | Tuna Roll,4223,769,4992,5000,5000,777,0
+Joint coverage,9,Forward addition,TRUE,Single-option dish enumeration,4994,0 6 2 1 7 3 8 26 29,Shrimp | Salmon Roe | Tuna | Sea Eel | Egg | Squid | Fatty Tuna | Tuna Roll | Cucumber Roll,4270,724,4994,5000,5000,730,0
+Joint coverage,10,Forward addition,TRUE,Single-option dish enumeration,4995,0 6 2 1 7 3 8 26 29 22,Shrimp | Salmon Roe | Tuna | Sea Eel | Egg | Squid | Fatty Tuna | Tuna Roll | Cucumber Roll | Crab,4376,619,4995,5000,5000,624,0

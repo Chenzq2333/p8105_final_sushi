@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+
+<title>Who gets a favorite?</title>
+
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cerulean.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+      .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+
+
+
+
+
+
+
+<link rel="stylesheet" href="planner.css" type="text/css" />
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">What Should We Order?</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Findings</a>
+</li>
+<li>
+  <a href="planner.html">Ten-dish menu</a>
+</li>
+<li>
+  <a href="catalog.html">100-dish menu</a>
+</li>
+<li>
+  <a href="report.html">Report</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/Chenzq2333/p8105_final_sushi">GitHub</a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Who gets a favorite?</h1>
+
+</div>
+
+<div id="TOC">
+<ul>
+<li><a href="#how-many-people-get-a-favorite"
+id="toc-how-many-people-get-a-favorite">How many people get a
+favorite?</a></li>
+<li><a href="#when-does-it-help-to-choose-dishes-together"
+id="toc-when-does-it-help-to-choose-dishes-together">When does it help
+to choose dishes together?</a></li>
+<li><a href="#would-the-same-menus-work-for-other-diners"
+id="toc-would-the-same-menus-work-for-other-diners">Would the same menus
+work for other diners?</a></li>
+<li><a href="#how-well-did-diners-like-their-top-three"
+id="toc-how-well-did-diners-like-their-top-three">How well did diners
+like their top three?</a></li>
+<li><a href="#what-about-the-other-90-dishes"
+id="toc-what-about-the-other-90-dishes">What about the other 90
+dishes?</a></li>
+<li><a href="#how-much-of-a-100-dish-menus-reach-can-we-verify"
+id="toc-how-much-of-a-100-dish-menus-reach-can-we-verify">How much of a
+100-dish menu’s reach can we verify?</a></li>
+</ul>
+</div>
+
+<div id="how-many-people-get-a-favorite" class="section level2">
+<h2>How many people get a favorite?</h2>
+<p>Toshihiro Kamishima’s SUSHI survey asked 5,000 diners to rank the
+same ten dishes from first to last (Set A). A menu
+<strong>reaches</strong> a diner if it includes at least one of their
+top three. Each diner counts once, even when two favorites make the
+menu. <a href="https://www.kamishima.net/sushi/">Survey and
+codebook</a></p>
+<p>For each size from one to ten, the <strong>popularity menu</strong>
+took the dishes that appeared most often in diners’ top three. The
+<strong>coverage menu</strong> took the combination that reached the
+most diners. We could count this directly for all 1,023 nonempty menus
+because everyone ranked all ten dishes. We broke ties for either menu
+using catalog order.</p>
+</div>
+<div id="when-does-it-help-to-choose-dishes-together"
+class="section level2">
+<h2>When does it help to choose dishes together?</h2>
+<p>The three-dish popularity menu offered fatty tuna, tuna and sea
+urchin, giving 4,401 diners a favorite. The coverage menu kept fatty
+tuna and paired it with shrimp and sea eel, reaching 4,655. Switching
+menus gave 543 diners a favorite and cost 289 diners their last one, a
+net gain of <strong>254 diners</strong>.</p>
+<p><img src="report_files/figure-html/additional-diners-1.png" alt="Net gain in diners reached by the coverage menu. The gain peaks at 274 for two dishes, falls to 254 for three, and reaches zero at eight." width="100%" /></p>
+<p>Seven dishes were enough to give every diner a top-three choice. At
+that size, 5 combinations reached everyone and the popularity menu
+missed 3 diners. Every smaller menu missed someone. With eight dishes,
+<em>every</em> combination reached everyone. Leaving out only two dishes
+always leaves at least one of each diner’s top three on the menu. <a
+href="planner.html">Try the ten-dish planner</a>.</p>
+</div>
+<div id="would-the-same-menus-work-for-other-diners"
+class="section level2">
+<h2>Would the same menus work for other diners?</h2>
+<p>We selected both menus using 4,000 randomly chosen diners and
+compared them on the remaining 1,000. With three dishes, the coverage
+menu reached <strong>937</strong> test diners and the popularity menu
+reached <strong>874</strong>. Switching menus gave 115 people a favorite
+and cost 52 people their last one. The share reached rose by <strong>6.3
+percentage points</strong> (95% bootstrap interval 3.7 to 8.7).</p>
+<p><img src="report_files/figure-html/new-diners-1.png" alt="Coverage advantage over the popularity menu in 1,000 held-out diners, with pointwise bootstrap intervals." width="100%" /></p>
+<p>Each interval shows the middle 95% of 2,000 bootstrap estimates for
+that menu size. We held the menus fixed and resampled test diners,
+keeping each person’s outcomes for both menus together.</p>
+</div>
+<div id="how-well-did-diners-like-their-top-three"
+class="section level2">
+<h2>How well did diners like their top three?</h2>
+<p>A diner might rank a dish fourth and still enjoy it. In a second task
+(Set B), the same diners scored ten assigned dishes from a catalog of
+100, from 0 (least liked) to 4 (most liked). We counted a score of 3 or
+4 as a <strong>like</strong>.</p>
+<p>We matched the two tasks by respondent row and matched dishes by name
+because the files use different dish codes. In the ratings file, −1
+marks an unrated dish and 0 is a recorded score. We found 12,889 ratings
+for dishes the same diner had also ranked. Of the matched ratings for
+top-three dishes, <strong>98.2%</strong> were likes. Even fourth-ranked
+dishes earned a like 94.1% of the time.</p>
+<p><img src="report_files/figure-html/rank-ratings-1.png" alt="The share of matched dishes rated 3 or 4 falls from 99% at first rank to 94% at fourth rank and 11% at tenth rank." width="100%" /></p>
+<details>
+<summary>
+How much does knowing the exact rank help on these ten dishes?
+</summary>
+<p>We used 3,856 diners with matched ratings to fit two models. The
+first used each dish’s average training score as its prediction. The
+second fit a linear regression with a separate intercept for each dish
+and a common slope for the diner’s rank.</p>
+<p>We tested both models on the same 2,585 scores from the other 964
+diners (20%) and compared their root mean squared errors (RMSE).</p>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Information used for prediction</th>
+<th align="right">RMSE (rating points)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Dish average</td>
+<td align="right">1.184</td>
+</tr>
+<tr class="even">
+<td align="left">Dish + rank</td>
+<td align="right">0.867</td>
+</tr>
+</tbody>
+</table>
+<p>Adding rank reduced test error on the ten shared dishes. Here we used
+the fitted scores directly, including predictions above 4.</p>
+</details>
+</div>
+<div id="what-about-the-other-90-dishes" class="section level2">
+<h2>What about the other 90 dishes?</h2>
+<p>Could a diner’s taste for shrimp help predict their rating for
+another shellfish? We compared three linear models for the recorded 0–4
+ratings. The first used each dish’s average score. The second also used
+the diner’s average score across other dishes and their average within
+the target ingredient group. The third added the diner’s average rank
+for that ingredient group and, when available, the dish’s own rank.</p>
+<p>We fit all three models on 3,500 diners. For another 500 diners, we
+revealed five ratings per person and predicted the other five. We
+selected the model with the lowest root mean squared error (RMSE) on the
+90 dishes outside Set A, where no diner had ranked the dish itself. RMSE
+measures prediction error in rating points, giving larger errors more
+weight. We then tested all three models on another 1,000 diners, again
+showing five scores and hiding five.</p>
+<table>
+<caption>Test RMSE in rating points.</caption>
+<colgroup>
+<col width="38%" />
+<col width="24%" />
+<col width="21%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Model</th>
+<th align="right">Ten shared dishes</th>
+<th align="right">Other 90 dishes</th>
+<th align="right">All dishes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Dish average</td>
+<td align="right">1.179</td>
+<td align="right">1.197</td>
+<td align="right">1.192</td>
+</tr>
+<tr class="even">
+<td align="left">Dish + other scores</td>
+<td align="right">1.159</td>
+<td align="right">1.119</td>
+<td align="right">1.130</td>
+</tr>
+<tr class="odd">
+<td align="left">Dish + other scores + ranks</td>
+<td align="right">0.796</td>
+<td align="right">1.102</td>
+<td align="right">1.032</td>
+</tr>
+</tbody>
+</table>
+<p>Rankings helped most on the ten shared dishes. On the other 90,
+adding rankings reduced test RMSE by 0.017 rating points (paired 95%
+bootstrap interval 0.012 to 0.023). The ordering decision also depends
+on whether a score reaches 3. Among 3,716 hidden ratings for those 90
+dishes, the selected model identified 45.7% of actual likes and 87.7% of
+scores below 3.</p>
+<details>
+<summary>
+How did we handle missing preferences and different numbers of visible
+ratings?
+</summary>
+<p>We excluded the target rating from every training average and used
+only visible ratings for prediction. When a diner had no other rating in
+an ingredient group, we used their average across other dishes. When Set
+A contained no dish in that group, we used the diner’s average rank in
+its broader food category. The exact-rank term contributed zero for
+dishes outside Set A. We limited catalog predictions to the 0–4 rating
+scale.</p>
+<p>To check how much the number of visible ratings mattered, we revealed
+three, five or seven scores from the same diners in the same order. The
+table gives test RMSE for dishes outside Set A. For the bootstrap
+interval above, we resampled whole test diners 2,000 times, keeping
+their ratings and the competing predictions together.</p>
+<table>
+<colgroup>
+<col width="10%" />
+<col width="9%" />
+<col width="17%" />
+<col width="26%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">Visible</th>
+<th align="right">Hidden</th>
+<th align="right">Dish average</th>
+<th align="right">Dish + other scores</th>
+<th align="right">Dish + other scores + ranks</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">3</td>
+<td align="right">7</td>
+<td align="right">1.204</td>
+<td align="right">1.167</td>
+<td align="right">1.147</td>
+</tr>
+<tr class="even">
+<td align="right">5</td>
+<td align="right">5</td>
+<td align="right">1.197</td>
+<td align="right">1.119</td>
+<td align="right">1.102</td>
+</tr>
+<tr class="odd">
+<td align="right">7</td>
+<td align="right">3</td>
+<td align="right">1.196</td>
+<td align="right">1.102</td>
+<td align="right">1.089</td>
+</tr>
+</tbody>
+</table>
+</details>
+</div>
+<div id="how-much-of-a-100-dish-menus-reach-can-we-verify"
+class="section level2">
+<h2>How much of a 100-dish menu’s reach can we verify?</h2>
+<p>We refit the selected model on all 5,000 diners, keeping each
+person’s ten recorded ratings and predicting the other 90. We compared
+all 161,700 three-dish combinations. <strong>Shrimp, Sea Eel, Mildly
+Fatty Tuna</strong> had the highest estimated reach.</p>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Three-dish order</th>
+<th align="right">Recorded</th>
+<th align="right">Predicted only</th>
+<th align="right">Estimated reach</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Coverage menu</td>
+<td align="right">2,580</td>
+<td align="right">2,291</td>
+<td align="right">4,871</td>
+</tr>
+<tr class="even">
+<td align="left">Popularity menu</td>
+<td align="right">2,065</td>
+<td align="right">2,434</td>
+<td align="right">4,499</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recorded</strong> counts diners who gave a menu dish a 3 or
+4. <strong>Predicted only</strong> counts additional diners predicted to
+like an unrated menu dish. For example, a diner who rated shrimp 4
+counts once under Recorded even if we predict they also like sea eel.
+Adding the columns gives the menu’s <strong>estimated
+reach</strong>.</p>
+<p>Switching from the popularity menu to the coverage menu would give an
+estimated 412 diners their first liked dish and cost 40 diners their
+last one. As a check, we ranked dishes by the share of their own raters
+who liked them. This gave the same three-dish popularity menu. <a
+href="catalog.html">Compare menus and try a swap</a>.</p>
+<details>
+<summary>
+Which menu sizes can we solve exactly?
+</summary>
+<p>For one to three dishes, we checked every combination. For larger
+sizes, we added the dish that reached the most new diners to the
+previous coverage menu, compared it with the popularity menu, and kept
+the better of the two. We then tried the best one-dish replacement until
+estimated reach stopped improving.</p>
+<p>At sizes four through seven, changing several dishes together might
+improve reach. At sizes eight through ten, we verified the highest
+possible estimated reach. A diner with just one liked dish in the
+completed ratings can only be reached by menus that include it. Counting
+the diners lost by omitting such dishes narrowed the search enough to
+check every remaining contender.</p>
+</details>
+<p>We selected the menus again using the 3,500 training diners. Their
+three-dish coverage menu was <strong>Shrimp, Egg, Mildly Fatty
+Tuna</strong>. We then checked the ten recorded ratings from each of the
+1,000 test diners. Of these, 471 test diners had a recorded like on the
+coverage menu and 411 had one on the popularity menu. Other test diners
+might have liked an unrated dish on either menu. Allowing for those
+missing scores and the dishes the two menus share, the coverage menu
+could reach <strong>528 fewer to 582 more</strong> test diners. Either
+menu could reach more people.</p>
+<details>
+<summary>
+Check the evidence for other menu sizes
+</summary>
+<p>The first two counts include only test diners with a recorded like.
+The last two columns show the smallest and largest possible differences
+in diners reached (coverage menu minus popularity menu) consistent with
+the recorded ratings. At one dish, both menus chose the same dish and
+the difference must be zero.</p>
+<table>
+<colgroup>
+<col width="7%" />
+<col width="25%" />
+<col width="27%" />
+<col width="20%" />
+<col width="19%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">Dishes</th>
+<th align="right">Coverage menu (recorded)</th>
+<th align="right">Popularity menu (recorded)</th>
+<th align="right">Smallest difference</th>
+<th align="right">Largest difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">1</td>
+<td align="right">142</td>
+<td align="right">142</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="right">2</td>
+<td align="right">359</td>
+<td align="right">225</td>
+<td align="right">-629</td>
+<td align="right">724</td>
+</tr>
+<tr class="odd">
+<td align="right">3</td>
+<td align="right">471</td>
+<td align="right">411</td>
+<td align="right">-528</td>
+<td align="right">582</td>
+</tr>
+<tr class="even">
+<td align="right">4</td>
+<td align="right">589</td>
+<td align="right">431</td>
+<td align="right">-411</td>
+<td align="right">569</td>
+</tr>
+<tr class="odd">
+<td align="right">5</td>
+<td align="right">704</td>
+<td align="right">556</td>
+<td align="right">-296</td>
+<td align="right">444</td>
+</tr>
+<tr class="even">
+<td align="right">6</td>
+<td align="right">769</td>
+<td align="right">681</td>
+<td align="right">-231</td>
+<td align="right">319</td>
+</tr>
+<tr class="odd">
+<td align="right">7</td>
+<td align="right">801</td>
+<td align="right">708</td>
+<td align="right">-199</td>
+<td align="right">292</td>
+</tr>
+<tr class="even">
+<td align="right">8</td>
+<td align="right">807</td>
+<td align="right">762</td>
+<td align="right">-193</td>
+<td align="right">238</td>
+</tr>
+<tr class="odd">
+<td align="right">9</td>
+<td align="right">834</td>
+<td align="right">795</td>
+<td align="right">-166</td>
+<td align="right">205</td>
+</tr>
+<tr class="even">
+<td align="right">10</td>
+<td align="right">861</td>
+<td align="right">802</td>
+<td align="right">-139</td>
+<td align="right">198</td>
+</tr>
+</tbody>
+</table>
+</details>
+<p>We could also check predictions for whole menus by giving each test
+diner an order drawn from their own hidden ratings. With three of their
+five hidden dishes per person, the model predicted that 676 of 1,000
+diners would like at least one. Their ratings showed that
+<strong>915</strong> did. The model underestimated reach on these
+individual menus. The test diners rated different dishes, so the reach
+of a single shared catalog menu remains uncertain.</p>
+<p>For a class dinner, collecting everyone’s rankings for the same short
+list would let us count exactly who gets a top-three choice. With a
+larger catalog, the planner shows how many diners have already said they
+like a menu dish and how many more the model predicts it will reach.</p>
+</div>
+
+
+
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+
+
+</body>
+</html>

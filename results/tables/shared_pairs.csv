@@ -1,0 +1,46 @@
+first_id,first,second_id,second,first_only,both,second_only,neither
+0,Shrimp,1,Sea Eel,1216,394,1254,2136
+0,Shrimp,2,Tuna,1159,451,1523,1867
+0,Shrimp,3,Squid,1241,369,623,2767
+0,Shrimp,4,Sea Urchin,1212,398,1480,1910
+0,Shrimp,6,Salmon Roe,1215,395,1435,1955
+0,Shrimp,7,Egg,1383,227,432,2958
+0,Shrimp,8,Fatty Tuna,836,774,2605,785
+0,Shrimp,26,Tuna Roll,1481,129,676,2714
+0,Shrimp,29,Cucumber Roll,1527,83,142,3248
+1,Sea Eel,2,Tuna,1237,411,1563,1789
+1,Sea Eel,3,Squid,1425,223,769,2583
+1,Sea Eel,4,Sea Urchin,1129,519,1359,1993
+1,Sea Eel,6,Salmon Roe,1261,387,1443,1909
+1,Sea Eel,7,Egg,1410,238,421,2931
+1,Sea Eel,8,Fatty Tuna,723,925,2454,898
+1,Sea Eel,26,Tuna Roll,1492,156,649,2703
+1,Sea Eel,29,Cucumber Roll,1605,43,182,3170
+2,Tuna,3,Squid,1675,299,693,2333
+2,Tuna,4,Sea Urchin,1601,373,1505,1521
+2,Tuna,6,Salmon Roe,1562,412,1418,1608
+2,Tuna,7,Egg,1830,144,515,2511
+2,Tuna,8,Fatty Tuna,562,1412,1967,1059
+2,Tuna,26,Tuna Roll,1570,404,401,2625
+2,Tuna,29,Cucumber Roll,1932,42,183,2843
+3,Squid,4,Sea Urchin,799,193,1685,2323
+3,Squid,6,Salmon Roe,801,191,1639,2369
+3,Squid,7,Egg,878,114,545,3463
+3,Squid,8,Fatty Tuna,571,421,2958,1050
+3,Squid,26,Tuna Roll,870,122,683,3325
+3,Squid,29,Cucumber Roll,940,52,173,3835
+4,Sea Urchin,6,Salmon Roe,1072,806,1024,2098
+4,Sea Urchin,7,Egg,1816,62,597,2525
+4,Sea Urchin,8,Fatty Tuna,582,1296,2083,1039
+4,Sea Urchin,26,Tuna Roll,1790,88,717,2405
+4,Sea Urchin,29,Cucumber Roll,1857,21,204,2918
+6,Salmon Roe,7,Egg,1690,140,519,2651
+6,Salmon Roe,8,Fatty Tuna,682,1148,2231,939
+6,Salmon Roe,26,Tuna Roll,1696,134,671,2499
+6,Salmon Roe,29,Cucumber Roll,1783,47,178,2992
+7,Egg,8,Fatty Tuna,406,253,3126,1215
+7,Egg,26,Tuna Roll,585,74,731,3610
+7,Egg,29,Cucumber Roll,593,66,159,4182
+8,Fatty Tuna,26,Tuna Roll,2911,468,337,1284
+8,Fatty Tuna,29,Cucumber Roll,3318,61,164,1457
+26,Tuna Roll,29,Cucumber Roll,770,35,190,4005

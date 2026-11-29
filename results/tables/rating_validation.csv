@@ -1,0 +1,3 @@
+model,train_people,test_people,train_ratings,test_ratings,rmse
+Dish mean,3856,964,10304,2585,1.1835758902378501
+Dish + rank,3856,964,10304,2585,0.8673507166427362

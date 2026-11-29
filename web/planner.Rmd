@@ -1,0 +1,126 @@
+---
+title: "The ten-dish menu"
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+read_result = function(file) read_csv(file.path("../results/tables", file), show_col_types = FALSE)
+menus = read_result("menus.csv")
+membership = read_result("menu_items.csv")
+items = read_result("item_popularity.csv") |> arrange(sushi)
+custom = read_result("shared_custom.csv") |>
+  select(menu_id, strategy, gained, lost) |>
+  pivot_wider(names_from = strategy, values_from = c(gained, lost))
+comparison = read_result("menu_comparison.csv") |> arrange(size)
+number = scales::label_comma(accuracy = 1)
+pct = scales::label_percent(accuracy = .01)
+diner_count = function(n) str_c(number(n), if_else(n == 1, " diner", " diners"))
+```
+
+All 5,000 diners ranked these ten dishes. The **coverage menu** gives the most diners at least one of their top three. The **popularity menu** takes the dishes that appeared most often in diners' top three. Choose a menu size, then add or remove dishes to see who gets a favorite.
+
+```{r planner, echo=FALSE, results='asis'}
+menu_link = function(id, label, style, action = label) {
+  str_c('<a class="', style, '" href="#menu-', id, '" aria-label="',
+        htmltools::htmlEscape(action, attribute = TRUE), '">',
+        htmltools::htmlEscape(label), '</a>')
+}
+dish_count = function(n) str_c(n, if_else(n == 1, " dish", " dishes"))
+
+cat('<nav class="menu-sizes" aria-label="Choose a menu size"><b>Number of dishes</b><br>',
+    menu_link(comparison$optimized_menu_id, comparison$size, "btn btn-default",
+              str_c("Coverage menu for ", dish_count(comparison$size))), '</nav>\n')
+
+# Each button links to the menu that results from adding or removing that dish.
+dishes_by_menu = split(membership$item_id, membership$menu_id)
+dishes_by_menu[["0"]] = integer(0)
+dish_key = function(ids) paste0("menu/", paste(sort(ids), collapse = ","))
+id_by_dishes = setNames(names(dishes_by_menu), map_chr(dishes_by_menu, dish_key))
+menu_names = setNames(menus$dishes, menus$menu_id)
+
+comparisons = with(comparison,
+  str_c('<h2>Two menus for ', dish_count(size), '</h2>',
+    '<table class="table strategy-table"><thead><tr><th scope="col">Menu</th>',
+    '<th scope="col">Coverage menu</th><th scope="col">Popularity menu</th></tr></thead><tbody>',
+    '<tr><th scope="row">Dishes</th><td>', htmltools::htmlEscape(menu_names[as.character(optimized_menu_id)]),
+    '</td><td>', htmltools::htmlEscape(menu_names[as.character(popular_menu_id)]), '</td></tr>',
+    '<tr><th scope="row">Diners reached</th><td>', number(optimized_covered), ' (', pct(optimized_coverage),
+    ')</td><td>', number(popular_covered), ' (', pct(popular_coverage), ')</td></tr>',
+    '<tr><th scope="row">Start here</th><td>',
+    menu_link(optimized_menu_id, 'Use coverage menu', 'comparison-link'), '</td><td>',
+    menu_link(popular_menu_id, 'Use popularity menu', 'comparison-link'), '</td></tr></tbody></table>')
+)
+default_id = comparison$optimized_menu_id[comparison$size == 3]
+
+# The default card comes last so CSS can hide it when another card is targeted.
+cards = menus |>
+  add_row(menu_id = 0, size = 0) |>
+  left_join(select(comparison, size, popular_menu_id), by = "size") |>
+  left_join(custom, by = "menu_id") |>
+  arrange(menu_id == default_id)
+
+cat('<div class="menu-results">\n')
+for (i in seq_len(nrow(cards))) {
+  menu = cards[i, ]
+  selected = dishes_by_menu[[as.character(menu$menu_id)]]
+  includes = items$item_id %in% selected
+  targets = map_chr(items$item_id, function(dish) {
+    changed = if (dish %in% selected) setdiff(selected, dish) else c(selected, dish)
+    id_by_dishes[[dish_key(changed)]]
+  })
+  buttons = menu_link(targets, if_else(includes, str_c("✓ ", items$sushi), items$sushi),
+                      if_else(includes, "btn btn-primary", "btn btn-default"),
+                      str_c(if_else(includes, "Remove ", "Add "), items$sushi))
+
+  card_class = if (menu$menu_id == default_id) "menu-card starting-menu" else "menu-card"
+  cat('<section class="', card_class, '" id="menu-', menu$menu_id, '" tabindex="-1">',
+      comparisons[menu$size], '<h2>Your order <small>', dish_count(menu$size), '</small></h2>',
+      '<p class="dish-buttons">', str_c(buttons, collapse = " "), '</p>', sep = "")
+  if (menu$size == 0) {
+    cat('<p class="menu-score">Choose a dish to start your order.</p>')
+  } else {
+    cat('<p><b>On the menu</b> &nbsp;', htmltools::htmlEscape(menu$dishes),
+        '</p><p class="menu-score"><strong>', number(menu$covered), ' of ', number(menu$total),
+        '</strong> diners get a top-three choice (', pct(menu$coverage), ').</p>', sep = "")
+    if (menu$menu_id == menu$popular_menu_id) {
+      reference = "coverage"
+      gained = menu$gained_recommended
+      lost = menu$lost_recommended
+    } else {
+      reference = "popularity"
+      gained = menu$gained_popular
+      lost = menu$lost_popular
+    }
+    if (gained + lost == 0) {
+      cat('<p>Your order reaches the same diners as the ', reference, ' menu.</p>', sep = "")
+    } else {
+      cat('<p>Switching from the ', reference, ' menu to your order gives ', diner_count(gained),
+          ' a top-three choice and costs ', diner_count(lost), ' their last one.</p>', sep = "")
+    }
+  }
+  cat('</section>\n')
+}
+cat('</div>\n')
+```
+
+<details>
+<summary>Compare coverage across all ten menu sizes</summary>
+
+```{r coverage-by-size, echo=FALSE, fig.width=7, fig.height=3.6, out.width='100%', fig.alt="The coverage menu reaches more diners than the popularity menu at sizes two through seven. Both reach everyone at eight dishes."}
+comparison |>
+  select(size, `Coverage menu` = optimized_coverage, `Popularity menu` = popular_coverage) |>
+  pivot_longer(-size, names_to = "Menu", values_to = "coverage") |>
+  ggplot(aes(size, coverage, color = Menu, linetype = Menu)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(limits = c(0.5, 1), labels = scales::percent) +
+  scale_color_viridis_d(end = 0.65) +
+  labs(x = "Number of dishes", y = "Share of diners with a top-three choice") +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "bottom", legend.title = element_blank())
+```
+
+</details>
+
+[Explore the 100-dish catalog](catalog.html) · [How we counted diners](report.html)

@@ -1,0 +1,42 @@
+.menu-sizes { margin: 1.25rem 0 1rem; }
+.menu-sizes a, .dish-buttons a { margin: .2rem .12rem .2rem 0; padding: .65em .9em; min-height: 44px; }
+.menu-sizes a { min-width: 3.2em; }
+.menu-card { display: none; scroll-margin-top: 20rem; }
+.menu-card:target, .starting-menu { display: block; }
+.menu-card:target ~ .starting-menu { display: none; }
+.menu-card h2 { margin-top: 1rem; }
+.menu-score { margin: 1em 0 .45em; }
+.menu-score strong { font-size: 1.35em; }
+.comparison-link { display: inline-block; margin: .4em .5em .4em 0; }
+summary { cursor: pointer; padding: .75em 0; font-weight: 600; }
+
+.strategy-table { table-layout: fixed; }
+.strategy-table th:first-child { width: 24%; }
+.strategy-table td, .strategy-table th { overflow-wrap: break-word; }
+
+.catalog-comparison { table-layout: fixed; width: 100%; margin: 1rem 0 .5rem; }
+.catalog-comparison th, .catalog-comparison td { padding: .35em .65em; vertical-align: top; }
+.catalog-comparison th { text-align: left; }
+.catalog-comparison thead th { width: 36%; font-size: 1.06em; color: #23475b; }
+.catalog-comparison thead th:first-child { width: 28%; }
+.catalog-comparison tbody tr { border-top: 1px solid #ddd; }
+.catalog-comparison tbody th { font-weight: 500; }
+.catalog-comparison .catalog-total { background: #eef5f8; font-weight: 700; }
+.catalog-comparison .catalog-total th { font-weight: 700; }
+.catalog-swap { border-bottom: 1px solid #ddd; }
+.catalog-swap summary { display: list-item; padding: .55em .2em; }
+.catalog-swap details { margin-left: 1em; }
+.catalog-scroll { max-height: 23rem; overflow: auto; margin: .2em 0 1em; }
+.catalog-scroll table { width: 100%; font-size: .94em; border-collapse: separate; border-spacing: 0; }
+.catalog-scroll th, .catalog-scroll td { padding: .4em .65em; text-align: right; }
+.catalog-scroll th { position: sticky; top: 0; background: #edf3f5; }
+.catalog-scroll tr:nth-child(even) { background: #f6f8f8; }
+.catalog-scroll :is(td, th):first-child { text-align: left; min-width: 10em; }
+@media (max-width: 600px) {
+  .catalog-comparison th, .catalog-comparison td { padding: .4em .3em; overflow-wrap: anywhere; }
+  .catalog-swap details { margin-left: .3em; }
+  .catalog-scroll td:first-child { position: sticky; left: 0; background: #fff; }
+  .catalog-scroll tr:nth-child(even) td:first-child { background: #f6f8f8; }
+  .catalog-scroll th { z-index: 1; }
+  .catalog-scroll th:first-child { left: 0; z-index: 2; }
+}

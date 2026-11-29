@@ -1,0 +1,135 @@
+---
+title: "Build a menu from 100 dishes"
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+knitr::opts_chunk$set(echo = FALSE)
+read_result = function(file) read_csv(file.path("../results/tables", file), show_col_types = FALSE)
+catalog = read_result("catalog_items.csv")
+menus = read_result("catalog_menus.csv")
+turnover = read_result("catalog_turnover.csv")
+swaps = read_result("catalog_swaps.csv") |>
+  filter(remove_id != add_id) |>
+  left_join(select(catalog, add_id = item_id, sushi), by = "add_id") |>
+  mutate(net = gained - lost) |>
+  arrange(desc(net), sushi)
+menu_names = c("Joint coverage" = "Coverage menu", "Popularity" = "Popularity menu")
+dish_names = setNames(catalog$sushi, catalog$item_id)
+dish_ids = function(menu) str_split_1(menu$item_ids, " ")
+number = scales::label_comma(accuracy = 1)
+signed = function(x) if_else(x > 0, paste0("+", number(x)), number(x))
+```
+
+Each of the 5,000 diners rated ten dishes from this catalog. We use those ratings and predict scores for the other 90 dishes. The **popularity menu** takes the dishes with the most estimated likes individually. The **coverage menu** looks for a combination that gives more diners at least one dish they like.
+
+**Recorded** counts diners who gave any dish on the menu a 3 or 4 out of 4. **Predicted only** counts the additional diners with a predicted score of at least 3 for an unrated menu dish. **Estimated reach** adds those two counts.
+
+## How many dishes? {.tabset .tabset-pills}
+
+```{r size-comparisons, results='asis'}
+comparison_row = function(label, values, class = "") {
+  cat('<tr class="', class, '"><th scope="row">', label, '</th><td>',
+      values[1], '</td><td>', values[2], '</td></tr>', sep = "")
+}
+
+for (k in 1:10) {
+  cat("\n\n### ", k, " {#catalog-size-", k, if (k == 3) " .active", "}\n\n", sep = "")
+  pair = menus |>
+    filter(size == k) |>
+    arrange(match(strategy, names(menu_names)))
+
+  size_label = str_c(k, if (k == 1) " dish" else " dishes")
+  cat("```{=html}\n")
+  cat('<table class="catalog-comparison"><caption class="sr-only">Starting menus with ',
+      size_label, ', out of 5,000 diners</caption><thead><tr><th scope="col">', size_label,
+      '</th><th scope="col">Coverage menu</th><th scope="col">Popularity menu</th></tr></thead><tbody>', sep = "")
+  comparison_row("On the menu", str_replace_all(htmltools::htmlEscape(pair$dishes), fixed(" | "), ", "))
+  comparison_row("Recorded", number(pair$observed))
+  comparison_row("Predicted only", number(pair$predicted_only))
+  comparison_row("Estimated reach", str_c(number(pair$covered), " (",
+      scales::percent(pair$covered / pair$total, accuracy = 0.1), ")"), "catalog-total")
+  change = filter(turnover, size == k)
+  comparison_row("Reached only by this menu", number(c(change$joint_only, change$popular_only)))
+  cat('</tbody></table>')
+
+  gap = pair$covered[1] - pair$covered[2]
+  if (setequal(dish_ids(pair[1, ]), dish_ids(pair[2, ]))) {
+    cat("<p>Both strategies choose the same dishes at this size.</p>")
+  } else if (gap == 0) {
+    cat("<p>These menus have the same estimated reach.</p>")
+  } else {
+    cat("<p>The coverage menu reaches an estimated <strong>", number(gap), " more ",
+        if (gap == 1) "diner" else "diners", "</strong> than the popularity menu.</p>", sep = "")
+  }
+
+  cat('<h4>Swap one dish</h4><p>Choose a menu and a dish to replace. ',
+      '<b>Gained</b> counts diners who get their first liked dish. <b>Lost</b> counts those who lose ',
+      'their last one. Replacements are sorted by <b>Net</b> (gained minus lost).</p>', sep = "")
+  for (i in seq_len(nrow(pair))) {
+    starting = pair[i, ]
+    cat('<details class="catalog-swap"><summary>Change the ',
+        str_to_lower(menu_names[starting$strategy]), '</summary>', sep = "")
+    for (id in dish_ids(starting)) {
+      dish = unname(dish_names[id])
+      alternatives = swaps |>
+        filter(size == k, strategy == starting$strategy, remove_id == as.integer(id))
+      cat('<details><summary>Take out ', htmltools::htmlEscape(dish), '</summary>',
+          '<div class="catalog-scroll" role="region" tabindex="0" aria-label="Replacements for ',
+          htmltools::htmlEscape(dish, attribute = TRUE),
+          '"><table><thead><tr><th scope="col">Put in</th><th scope="col">Gained</th>',
+          '<th scope="col">Lost</th><th scope="col">Net</th><th scope="col">Recorded</th>',
+          '<th scope="col">Predicted only</th><th scope="col">Estimated reach</th>',
+          '</tr></thead><tbody>', sep = "")
+      rows = with(alternatives, str_c('<tr><td>', htmltools::htmlEscape(sushi), '</td><td>',
+        number(gained), '</td><td>', number(lost), '</td><td>', signed(net), '</td><td>',
+        number(observed), '</td><td>', number(predicted_only), '</td><td>',
+        number(covered), '</td></tr>'))
+      cat(rows, sep = "")
+      cat('</tbody></table></div></details>')
+    }
+    cat('</details>')
+  }
+  cat("\n```\n")
+}
+```
+
+## How does coverage change with menu size?
+
+The two menus start with the same dish. At every larger size the coverage menu reaches more diners under the model. We checked every combination at sizes one through three and verified the highest possible estimated reach at sizes eight through ten. At sizes four through seven, changing any one dish cannot improve the coverage menu. Changing several dishes together might. The [report](report.html) explains how we searched.
+
+```{r catalog-coverage, fig.width=7, fig.height=3.2, out.width="100%", fig.alt="Estimated reach for both menus from one to ten dishes. The two lines start together. The coverage menu reaches more diners from size two onward."}
+menus |>
+  mutate(Menu = factor(menu_names[strategy], levels = unname(menu_names))) |>
+  ggplot(aes(size, covered, color = Menu, linetype = Menu)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(labels = number) +
+  scale_color_viridis_d(end = 0.65) +
+  labs(x = "Number of dishes", y = "Estimated reach (of 5,000 diners)") +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "bottom", legend.title = element_blank())
+```
+
+<details class="catalog-swap">
+<summary>Read the numbers for all ten sizes</summary>
+
+```{r all-sizes}
+menus |>
+  select(size, strategy, covered) |>
+  pivot_wider(names_from = strategy, values_from = covered) |>
+  arrange(size) |>
+  mutate(difference = `Joint coverage` - Popularity) |>
+  transmute(Dishes = size, `Coverage menu` = number(`Joint coverage`),
+            `Popularity menu` = number(Popularity), Difference = signed(difference)) |>
+  knitr::kable(align = "rrrr")
+```
+
+</details>
+
+```{=html}
+<p id="catalog-live-entry">To try consecutive swaps, open the project in RStudio, run <code>source("run_project.R")</code> and choose <strong>Live planner</strong>.</p>
+```
+
+[Build a menu from the ten ranked dishes](planner.html) · [How we checked the predictions](report.html)
