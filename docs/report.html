@@ -9,9 +9,10 @@
 <meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
 
 
+<meta name="author" content="Haojian Lin · Ruoqi Wang · Yahan Xue · Zhiquan Chen · Zhuoxuan Li" />
 
 
-<title>Who gets a favorite?</title>
+<title>Which sushi menu gives the most diners a favorite?</title>
 
 <script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
 <script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
@@ -242,6 +243,9 @@ $(document).ready(function () {
   <a href="catalog.html">100-dish menu</a>
 </li>
 <li>
+  <a href="live.html">Live planner</a>
+</li>
+<li>
   <a href="report.html">Report</a>
 </li>
       </ul>
@@ -258,15 +262,21 @@ $(document).ready(function () {
 
 
 
-<h1 class="title toc-ignore">Who gets a favorite?</h1>
+<h1 class="title toc-ignore">Which sushi menu gives the most diners a
+favorite?</h1>
+<h4 class="author">Haojian Lin · Ruoqi Wang · Yahan Xue · Zhiquan Chen ·
+Zhuoxuan Li</h4>
 
 </div>
 
 <div id="TOC">
 <ul>
-<li><a href="#how-many-people-get-a-favorite"
-id="toc-how-many-people-get-a-favorite">How many people get a
-favorite?</a></li>
+<li><a href="#what-would-you-order-for-a-class-dinner"
+id="toc-what-would-you-order-for-a-class-dinner">What would you order
+for a class dinner?</a></li>
+<li><a href="#what-did-the-survey-measure"
+id="toc-what-did-the-survey-measure">What did the survey
+measure?</a></li>
 <li><a href="#when-does-it-help-to-choose-dishes-together"
 id="toc-when-does-it-help-to-choose-dishes-together">When does it help
 to choose dishes together?</a></li>
@@ -282,33 +292,73 @@ dishes?</a></li>
 <li><a href="#how-much-of-a-100-dish-menus-reach-can-we-verify"
 id="toc-how-much-of-a-100-dish-menus-reach-can-we-verify">How much of a
 100-dish menu’s reach can we verify?</a></li>
+<li><a href="#what-would-we-use-for-a-class-dinner"
+id="toc-what-would-we-use-for-a-class-dinner">What would we use for a
+class dinner?</a></li>
 </ul>
 </div>
 
-<div id="how-many-people-get-a-favorite" class="section level2">
-<h2>How many people get a favorite?</h2>
-<p>Toshihiro Kamishima’s SUSHI survey asked 5,000 diners to rank the
-same ten dishes from first to last (Set A). A menu
-<strong>reaches</strong> a diner if it includes at least one of their
-top three. Each diner counts once, even when two favorites make the
-menu. <a href="https://www.kamishima.net/sushi/">Survey and
-codebook</a></p>
-<p>For each size from one to ten, the <strong>popularity menu</strong>
-took the dishes that appeared most often in diners’ top three. The
-<strong>coverage menu</strong> took the combination that reached the
-most diners. We could count this directly for all 1,023 nonempty menus
-because everyone ranked all ten dishes. We broke ties for either menu
-using catalog order.</p>
+<div id="what-would-you-order-for-a-class-dinner"
+class="section level2">
+<h2>What would you order for a class dinner?</h2>
+<p>If the table can share only three dishes, a vote for the most popular
+ones might give some people several favorites and leave others with
+none. We asked how many more diners could get a dish they like if we
+chose the dishes together, and how that advantage changes as the order
+grows.</p>
+<p>Kamishima and Akaho used sushi rankings and scores to predict how an
+individual diner would order a list of dishes by preference. A shared
+order poses a different question. Even when we know each dish’s
+popularity, we still need to know whether its fans already have a
+favorite on the table. <a
+href="https://www.kamishima.net/archive/2010-p-recsys-print.pdf"
+target="_blank" rel="noopener">Kamishima and Akaho (2010)</a></p>
+<p>We started with ten dishes that everyone ranked, so we could count
+exactly how many diners each menu reached. Then we tried the same
+ordering decision with a larger catalog, where each diner had rated only
+some of the dishes.</p>
+</div>
+<div id="what-did-the-survey-measure" class="section level2">
+<h2>What did the survey measure?</h2>
+<p>We downloaded the corrected 2016 release of Kamishima’s SUSHI
+Preference Data Set. All 5,000 respondents ranked the same ten dishes
+from first to last (Set A). Each also scored ten assigned dishes from a
+catalog of 100 on a scale from 0 to 4 (Set B). The survey assigned
+dishes more often when they appeared on more of the restaurant menus
+used to design the survey. <a href="https://www.kamishima.net/sushi/"
+target="_blank" rel="noopener">Data and codebook</a> · <a
+href="https://www.kamishima.net/archive/2003-p-kdd.pdf" target="_blank"
+rel="noopener">Original study (2003)</a></p>
+<p>The codebook identifies respondents by their row in each preference
+file. We attached the corresponding respondent ID, matched dish codes
+across sets by their Japanese names, and reshaped each file to one row
+per diner and dish. We removed −1, the code for an unrated dish, and
+kept zero, the lowest recorded score. That left 50,000 rankings and
+50,000 ratings. Depending on the dish, as few as 50 or as many as 1,546
+diners supplied a rating.</p>
 </div>
 <div id="when-does-it-help-to-choose-dishes-together"
 class="section level2">
 <h2>When does it help to choose dishes together?</h2>
+<p>A dish was a <strong>favorite</strong> if the diner ranked it in
+their top three. Consider diners who named tuna as a favorite. Of those
+1,974 diners, 1,412 also named fatty tuna. If fatty tuna was already on
+the menu, adding tuna would give only 562 more people a favorite. Shrimp
+had fewer fans (1,610), but 836 of them would gain their first
+favorite.</p>
+<p>For each size from one to ten, the <strong>popularity menu</strong>
+took the dishes that appeared most often in diners’ top three. The
+<strong>coverage menu</strong> took the combination that reached the
+most diners, counting each person once if any of their top three
+appeared. We could check all 1,023 nonempty menus because everyone
+ranked all ten dishes. We broke ties for either menu using catalog
+order.</p>
 <p>The three-dish popularity menu offered fatty tuna, tuna and sea
 urchin, giving 4,401 diners a favorite. The coverage menu kept fatty
 tuna and paired it with shrimp and sea eel, reaching 4,655. Switching
 menus gave 543 diners a favorite and cost 289 diners their last one, a
 net gain of <strong>254 diners</strong>.</p>
-<p><img src="report_files/figure-html/additional-diners-1.png" alt="Net gain in diners reached by the coverage menu. The gain peaks at 274 for two dishes, falls to 254 for three, and reaches zero at eight." width="100%" /></p>
+<p><img src="report_files/figure-html/additional-diners-1.png" alt="Net gain in diners reached by the coverage menu. The gain peaks at 274 for two dishes, falls to 254 for three, and reaches zero at eight." width="100%" style="max-width: 620px;" /></p>
 <p>Seven dishes were enough to give every diner a top-three choice. At
 that size, 5 combinations reached everyone and the popularity menu
 missed 3 diners. Every smaller menu missed someone. With eight dishes,
@@ -325,7 +375,7 @@ menu reached <strong>937</strong> test diners and the popularity menu
 reached <strong>874</strong>. Switching menus gave 115 people a favorite
 and cost 52 people their last one. The share reached rose by <strong>6.3
 percentage points</strong> (95% bootstrap interval 3.7 to 8.7).</p>
-<p><img src="report_files/figure-html/new-diners-1.png" alt="Coverage advantage over the popularity menu in 1,000 held-out diners, with pointwise bootstrap intervals." width="100%" /></p>
+<p><img src="report_files/figure-html/new-diners-1.png" alt="Coverage advantage over the popularity menu in 1,000 held-out diners, with pointwise bootstrap intervals." width="100%" style="max-width: 620px;" /></p>
 <p>Each interval shows the middle 95% of 2,000 bootstrap estimates for
 that menu size. We held the menus fixed and resampled test diners,
 keeping each person’s outcomes for both menus together.</p>
@@ -333,17 +383,14 @@ keeping each person’s outcomes for both menus together.</p>
 <div id="how-well-did-diners-like-their-top-three"
 class="section level2">
 <h2>How well did diners like their top three?</h2>
-<p>A diner might rank a dish fourth and still enjoy it. In a second task
-(Set B), the same diners scored ten assigned dishes from a catalog of
-100, from 0 (least liked) to 4 (most liked). We counted a score of 3 or
-4 as a <strong>like</strong>.</p>
-<p>We matched the two tasks by respondent row and matched dishes by name
-because the files use different dish codes. In the ratings file, −1
-marks an unrated dish and 0 is a recorded score. We found 12,889 ratings
-for dishes the same diner had also ranked. Of the matched ratings for
-top-three dishes, <strong>98.2%</strong> were likes. Even fourth-ranked
-dishes earned a like 94.1% of the time.</p>
-<p><img src="report_files/figure-html/rank-ratings-1.png" alt="The share of matched dishes rated 3 or 4 falls from 99% at first rank to 94% at fourth rank and 11% at tenth rank." width="100%" /></p>
+<p>A diner might rank a dish fourth and still enjoy it. To connect
+rankings to the ratings used in the catalog planner, we looked for
+dishes the same person had both ranked and rated. We counted a score of
+3 or 4 as a <strong>like</strong>.</p>
+<p>We found 12,889 such ratings. Of the matched ratings for top-three
+dishes, <strong>98.2%</strong> were likes. Even fourth-ranked dishes
+earned a like 94.1% of the time.</p>
+<p><img src="report_files/figure-html/rank-ratings-1.png" alt="The share of matched dishes rated 3 or 4 falls from 99% at first rank to 94% at fourth rank and 11% at tenth rank." width="100%" style="max-width: 620px;" /></p>
 <details>
 <summary>
 How much does knowing the exact rank help on these ten dishes?
@@ -378,12 +425,10 @@ the fitted scores directly, including predictions above 4.</p>
 </div>
 <div id="what-about-the-other-90-dishes" class="section level2">
 <h2>What about the other 90 dishes?</h2>
-<p>Could a diner’s taste for shrimp help predict their rating for
-another shellfish? We compared three linear models for the recorded 0–4
-ratings. The first used each dish’s average score. The second also used
-the diner’s average score across other dishes and their average within
-the target ingredient group. The third added the diner’s average rank
-for that ingredient group and, when available, the dish’s own rank.</p>
+<p>We compared three ways to predict a missing rating. We started with
+the average score for each dish, then tested how much we gained by
+adding the diner’s other ratings and their rankings of the ten shared
+dishes.</p>
 <p>We fit all three models on 3,500 diners. For another 500 diners, we
 revealed five ratings per person and predicted the other five. We
 selected the model with the lowest root mean squared error (RMSE) on the
@@ -453,16 +498,14 @@ interval above, we resampled whole test diners 2,000 times, keeping
 their ratings and the competing predictions together.</p>
 <table>
 <colgroup>
-<col width="10%" />
-<col width="9%" />
-<col width="17%" />
-<col width="26%" />
-<col width="36%" />
+<col width="11%" />
+<col width="18%" />
+<col width="28%" />
+<col width="40%" />
 </colgroup>
 <thead>
 <tr class="header">
 <th align="right">Visible</th>
-<th align="right">Hidden</th>
 <th align="right">Dish average</th>
 <th align="right">Dish + other scores</th>
 <th align="right">Dish + other scores + ranks</th>
@@ -471,13 +514,11 @@ their ratings and the competing predictions together.</p>
 <tbody>
 <tr class="odd">
 <td align="right">3</td>
-<td align="right">7</td>
 <td align="right">1.204</td>
 <td align="right">1.167</td>
 <td align="right">1.147</td>
 </tr>
 <tr class="even">
-<td align="right">5</td>
 <td align="right">5</td>
 <td align="right">1.197</td>
 <td align="right">1.119</td>
@@ -485,7 +526,6 @@ their ratings and the competing predictions together.</p>
 </tr>
 <tr class="odd">
 <td align="right">7</td>
-<td align="right">3</td>
 <td align="right">1.196</td>
 <td align="right">1.102</td>
 <td align="right">1.089</td>
@@ -497,28 +537,32 @@ their ratings and the competing predictions together.</p>
 <div id="how-much-of-a-100-dish-menus-reach-can-we-verify"
 class="section level2">
 <h2>How much of a 100-dish menu’s reach can we verify?</h2>
-<p>We refit the selected model on all 5,000 diners, keeping each
-person’s ten recorded ratings and predicting the other 90. We compared
-all 161,700 three-dish combinations. <strong>Shrimp, Sea Eel, Mildly
-Fatty Tuna</strong> had the highest estimated reach.</p>
+<p>We refit the selected model on all 5,000 diners, kept each person’s
+ten recorded ratings, and predicted their other 90 scores. We counted a
+diner as reached when at least one menu dish had a recorded or predicted
+score of at least 3. The catalog popularity menu took the dishes that
+individually reached the most diners by this rule. To build the
+three-dish coverage menu, we compared all 161,700 combinations.
+<strong>Shrimp, Sea Eel, Mildly Fatty Tuna</strong> had the highest
+estimated reach.</p>
 <table>
 <thead>
 <tr class="header">
-<th align="left">Three-dish order</th>
+<th align="left">Menu</th>
 <th align="right">Recorded</th>
 <th align="right">Predicted only</th>
-<th align="right">Estimated reach</th>
+<th align="right">Total</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td align="left">Coverage menu</td>
+<td align="left">Coverage</td>
 <td align="right">2,580</td>
 <td align="right">2,291</td>
 <td align="right">4,871</td>
 </tr>
 <tr class="even">
-<td align="left">Popularity menu</td>
+<td align="left">Popularity</td>
 <td align="right">2,065</td>
 <td align="right">2,434</td>
 <td align="right">4,499</td>
@@ -565,26 +609,18 @@ menu could reach more people.</p>
 <summary>
 Check the evidence for other menu sizes
 </summary>
-<p>The first two counts include only test diners with a recorded like.
-The last two columns show the smallest and largest possible differences
-in diners reached (coverage menu minus popularity menu) consistent with
-the recorded ratings. At one dish, both menus chose the same dish and
-the difference must be zero.</p>
+<p>The coverage and popularity columns count test diners with a recorded
+like on each menu. The last column gives the smallest and largest
+possible gains for the coverage menu over the popularity menu, measured
+in diners. At one dish, both menus chose the same dish and the
+difference must be zero.</p>
 <table>
-<colgroup>
-<col width="7%" />
-<col width="25%" />
-<col width="27%" />
-<col width="20%" />
-<col width="19%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th align="right">Dishes</th>
-<th align="right">Coverage menu (recorded)</th>
-<th align="right">Popularity menu (recorded)</th>
-<th align="right">Smallest difference</th>
-<th align="right">Largest difference</th>
+<th align="right">Coverage</th>
+<th align="right">Popularity</th>
+<th align="left">Possible gain</th>
 </tr>
 </thead>
 <tbody>
@@ -592,71 +628,61 @@ the difference must be zero.</p>
 <td align="right">1</td>
 <td align="right">142</td>
 <td align="right">142</td>
-<td align="right">0</td>
-<td align="right">0</td>
+<td align="left">0 to 0</td>
 </tr>
 <tr class="even">
 <td align="right">2</td>
 <td align="right">359</td>
 <td align="right">225</td>
-<td align="right">-629</td>
-<td align="right">724</td>
+<td align="left">-629 to 724</td>
 </tr>
 <tr class="odd">
 <td align="right">3</td>
 <td align="right">471</td>
 <td align="right">411</td>
-<td align="right">-528</td>
-<td align="right">582</td>
+<td align="left">-528 to 582</td>
 </tr>
 <tr class="even">
 <td align="right">4</td>
 <td align="right">589</td>
 <td align="right">431</td>
-<td align="right">-411</td>
-<td align="right">569</td>
+<td align="left">-411 to 569</td>
 </tr>
 <tr class="odd">
 <td align="right">5</td>
 <td align="right">704</td>
 <td align="right">556</td>
-<td align="right">-296</td>
-<td align="right">444</td>
+<td align="left">-296 to 444</td>
 </tr>
 <tr class="even">
 <td align="right">6</td>
 <td align="right">769</td>
 <td align="right">681</td>
-<td align="right">-231</td>
-<td align="right">319</td>
+<td align="left">-231 to 319</td>
 </tr>
 <tr class="odd">
 <td align="right">7</td>
 <td align="right">801</td>
 <td align="right">708</td>
-<td align="right">-199</td>
-<td align="right">292</td>
+<td align="left">-199 to 292</td>
 </tr>
 <tr class="even">
 <td align="right">8</td>
 <td align="right">807</td>
 <td align="right">762</td>
-<td align="right">-193</td>
-<td align="right">238</td>
+<td align="left">-193 to 238</td>
 </tr>
 <tr class="odd">
 <td align="right">9</td>
 <td align="right">834</td>
 <td align="right">795</td>
-<td align="right">-166</td>
-<td align="right">205</td>
+<td align="left">-166 to 205</td>
 </tr>
 <tr class="even">
 <td align="right">10</td>
 <td align="right">861</td>
 <td align="right">802</td>
-<td align="right">-139</td>
-<td align="right">198</td>
+<td align="left">-139 to 198</td>
 </tr>
 </tbody>
 </table>
@@ -668,10 +694,21 @@ diners would like at least one. Their ratings showed that
 <strong>915</strong> did. The model underestimated reach on these
 individual menus. The test diners rated different dishes, so the reach
 of a single shared catalog menu remains uncertain.</p>
-<p>For a class dinner, collecting everyone’s rankings for the same short
-list would let us count exactly who gets a top-three choice. With a
-larger catalog, the planner shows how many diners have already said they
-like a menu dish and how many more the model predicts it will reach.</p>
+</div>
+<div id="what-would-we-use-for-a-class-dinner" class="section level2">
+<h2>What would we use for a class dinner?</h2>
+<p>The three-dish coverage menu gave 63 more of the 1,000 held-out
+survey diners a top-three option. Our classmates may have different
+favorites. Asking everyone to rank a common shortlist would let us
+choose an order using our class’s own preferences and see who would gain
+or lose a favorite in a swap. <a href="planner.html">Ten-dish
+planner</a></p>
+<p>For the larger catalog, the recommended three-dish order changed when
+we chose it using only the training diners. Because each test diner
+rated so few dishes, the recorded scores leave open which menu would
+reach more of them. The planner shows how many people actually rated a
+menu dish 3 or 4 alongside the number the model predicts would also like
+something on the menu. <a href="catalog.html">100-dish planner</a></p>
 </div>
 
 

@@ -1,0 +1,26 @@
+---
+title: "Live planner"
+---
+
+<script>
+// Only the local launcher serves the website at this address alongside Shiny.
+if (location.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) &&
+    location.pathname === "/project/live.html") {
+  fetch("../").then(response => response.text()).then(html => {
+    const page = new DOMParser().parseFromString(html, "text/html");
+    if (page.getElementById("sushi-live-planner")) location.replace("../");
+  }).catch(() => {});
+}
+</script>
+
+The live planner lets you make consecutive swaps in the 100-dish catalog or add and remove dishes from the ten-dish menu.
+
+1. Download the [project from GitHub](https://github.com/Chenzq2333/p8105_final_sushi) and open `p8105_final_sushi.Rproj` in RStudio.
+2. Install the packages listed in the project's `README.md`.
+3. Run the launcher in the R console from the project folder. It downloads the survey and builds the local data if needed.
+
+   ```r
+   source("run_project.R")
+   ```
+
+4. Choose **Live planner** on the page that opens. Keep R running while you edit your menu.

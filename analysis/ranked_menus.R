@@ -15,19 +15,16 @@ pattern_items = favorites |>
   inner_join(diners, by = "user_id") |>
   distinct(pattern, item_id)
 
-# Enumerate all menus in catalog order to break ties consistently.
-menu_items = expand_grid(
-  item_0 = 1:0, item_1 = 1:0, item_2 = 1:0, item_3 = 1:0, item_4 = 1:0,
-  item_6 = 1:0, item_7 = 1:0, item_8 = 1:0, item_26 = 1:0, item_29 = 1:0
-) |>
+# Each dish can be in or out. Catalog order breaks ties between menus.
+dish_ids = sort(items$item_id)
+choices = setNames(rep(list(1:0), length(dish_ids)), paste0("item_", dish_ids))
+menu_items = do.call(expand_grid, choices) |>
   mutate(menu_id = row_number()) |>
   pivot_longer(starts_with("item_"), names_to = "item_id", names_prefix = "item_",
                values_to = "included") |>
   filter(included == 1) |>
   mutate(item_id = as.integer(item_id)) |>
   select(menu_id, item_id)
-
-stopifnot(setequal(menu_items$item_id, favorites$item_id))
 
 menu_reach = menu_items |>
   inner_join(pattern_items, by = "item_id", relationship = "many-to-many") |>

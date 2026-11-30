@@ -28,6 +28,8 @@ set_a_key = tibble(
   left_join(glossary, by = "japanese") |>
   select(set_a_id, item_id)
 
+stopifnot(nrow(set_a_key) == 10, !anyNA(set_a_key$item_id), !anyDuplicated(set_a_key$item_id))
+
 # Set A lists dishes from first to last after two format fields.
 rankings = read_delim(
   file.path(raw_data, "sushi3a.5000.10.order"), delim = " ",

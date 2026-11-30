@@ -1,32 +1,36 @@
 ---
 title: "What Should We Order? Optimizing a Sushi Menu for Group Preferences"
+params:
+  screencast_url: ""
 ---
 
 ```{r setup, include=FALSE}
 library(tidyverse)
 comparison = read_csv("../results/tables/menu_comparison.csv", show_col_types = FALSE)
 pairs = read_csv("../results/tables/shared_pairs.csv", show_col_types = FALSE)
+heldout = read_csv("../results/tables/shared_holdout.csv", show_col_types = FALSE) |>
+  filter(size == 3)
 one = filter(comparison, size == 1)
 two = filter(comparison, size == 2)
 ```
 
 Your class is ordering sushi to share. When you can choose only a few dishes, which combination gives the most diners a favorite?
 
-Suppose you can order two dishes. Fatty tuna and tuna appeared most often in the top three of 5,000 survey diners. If fatty tuna is already on the table, compare what happens when you add tuna or shrimp.
+Suppose you can order two dishes. In a survey of 5,000 diners, fatty tuna and tuna appeared most often in people's top three. If you've already ordered fatty tuna, how many more diners get a favorite when you add tuna? What if you order shrimp instead?
 
 | Add to fatty tuna | Additional diners with a top-three choice | Total diners reached |
 |:---|---:|---:|
 | Tuna | `r scales::comma(two$popular_covered - one$popular_covered)` | `r scales::comma(two$popular_covered)` |
 | Shrimp | `r scales::comma(two$optimized_covered - one$optimized_covered)` | `r scales::comma(two$optimized_covered)` |
 
-Adding **shrimp reaches `r two$additional_people` more diners**. More of tuna's fans already had a favorite on the table.
+Ordering **shrimp reaches `r two$additional_people` more diners** than ordering tuna. More of tuna's fans already had a favorite on the table.
 
 ## Plan an order
 
 Both planners compare menus of one to ten dishes.
 
-- [**Ten dishes everyone ranked.**](planner.html) Change the order and count exactly how many diners get a top-three choice.
-- [**100 dishes in the ratings survey.**](catalog.html) Each diner rated ten dishes. Try a swap and see how much of the menu's estimated reach comes from recorded likes.
+- [**Ten dishes everyone ranked.**](planner.html) Pick the dishes you would order and see exactly how many diners get a top-three choice.
+- [**100 dishes in the ratings survey.**](catalog.html) Each diner rated ten dishes. Compare replacements and see how much of each menu's estimated reach comes from recorded likes.
 
 <details>
 <summary>How often did two dishes appear in the same top three?</summary>
@@ -43,7 +47,17 @@ pairs |>
 
 </details>
 
-The [report](report.html) tests how the menus perform for diners whose answers were set aside when we chose the menus and how well rankings help predict ratings that we hid for testing.
+We also chose three dishes using one group of diners and checked the order on another 1,000. Among the ten dishes everyone ranked, the coverage menu gave **`r heldout$recommended_covered` diners** a top-three choice, compared with **`r heldout$popular_covered`** for the popularity menu. In the 100-dish catalog, too many scores were missing to tell which order reached more test diners. The [report](report.html) shows what we could verify in each case.
+
+```{r screencast, echo=FALSE}
+if (nzchar(params$screencast_url)) {
+  htmltools::tagList(
+    htmltools::tags$h2("Watch the menu planner"),
+    htmltools::tags$iframe(src = params$screencast_url, `data-external` = "1", title = "Sushi menu planner demonstration",
+                           style = "width: 100%; aspect-ratio: 16 / 9; border: 0;", allowfullscreen = NA)
+  )
+}
+```
 
 Haojian Lin · Ruoqi Wang · Yahan Xue · Zhiquan Chen · Zhuoxuan Li  
-[Project repository](https://github.com/Chenzq2333/p8105_final_sushi) · [Toshihiro Kamishima’s SUSHI Preference Data Set](https://www.kamishima.net/sushi/)
+[Project repository](https://github.com/Chenzq2333/p8105_final_sushi){target="_blank" rel="noopener"} · [Toshihiro Kamishima’s SUSHI Preference Data Set](https://www.kamishima.net/sushi/){target="_blank" rel="noopener"}

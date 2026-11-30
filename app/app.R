@@ -1,32 +1,8 @@
 library(shiny)
 library(tidyverse)
 
-# Add the live planner to the site navigation when Shiny serves the pages.
-site_available = file.exists("../docs/index.html")
-site_theme = NULL
-if (site_available) {
-  site_dir = tempfile("sushi-website-")
-  dir.create(site_dir)
-  assets = list.files("../docs", full.names = TRUE)
-  stopifnot(all(file.copy(assets, site_dir, recursive = TRUE)))
-
-  for (page in list.files(site_dir, pattern = "[.]html$", full.names = TRUE)) {
-    html = read_file(page)
-    html = sub('(<a href="report[.]html">Report</a>\\s*</li>)',
-               '\\1\n<li><a href="../">Live planner</a></li>', html, perl = TRUE)
-    html = sub('(?s)<p id="catalog-live-entry">.*?</p>',
-               '<p><a href="../">Open the live planner to try consecutive swaps.</a></p>',
-               html, perl = TRUE)
-    write_file(html, page)
-  }
-  addResourcePath("project", site_dir)
-  theme_file = list.files(site_dir, pattern = "^cerulean[.]min[.]css$", recursive = TRUE)
-  if (length(theme_file) == 1) site_theme = file.path("project", theme_file)
-  onStop(function() {
-    removeResourcePath("project")
-    unlink(site_dir, recursive = TRUE)
-  })
-}
+addResourcePath("project", "../docs")
+site_nav = yaml::read_yaml("../web/_site.yml")$navbar
 
 read_table_file = function(name) {
   read_csv(file.path("../results/tables", paste0(name, ".csv")), show_col_types = FALSE)
@@ -144,31 +120,54 @@ shared_planner = tagList(
   )
 )
 
-ui = fluidPage(
-  theme = site_theme,
-  if (site_available) tags$nav(
-    `aria-label` = "Project website",
-    tags$ul(class = "nav nav-pills",
-      tags$li(a("Findings", href = "project/index.html")),
-      tags$li(a("Ten-dish menu", href = "project/planner.html")),
-      tags$li(a("100-dish menu", href = "project/catalog.html")),
-      tags$li(a("Report", href = "project/report.html")),
-      tags$li(class = "active", a("Live planner", href = "./", `aria-current` = "page"))
-    )
-  ),
-  titlePanel("Sushi menu planner", windowTitle = "Live planner · What Should We Order?"),
+live_planner = tags$main(id = "sushi-live-planner", class = "container",
+  h1("Sushi menu planner"),
   tabsetPanel(
     tabPanel("100-dish catalog", if (is.null(catalog_likes)) {
       tagList(
         h3("Build the catalog planner"),
         p("Run ", code('source("rebuild.R")'), " in RStudio from the project folder,
           then reopen the app to try consecutive swaps."),
-        p("To try a single swap now, open ",
-          if (site_available) a("the 100-dish menu", href = "project/catalog.html") else code("docs/catalog.html"), ".")
+        p("For a single swap, open the ", a("100-dish menu", href = "project/catalog.html"), ".")
       )
     } else catalog_planner),
     tabPanel("Ten shared dishes", shared_planner)
   )
+)
+
+# Use the website's menu labels and order, linking back to the mounted pages.
+site_links = function(links) {
+  lapply(links, function(link) {
+    if (link$href == "live.html") {
+      return(tags$li(class = "active", a(link$text, href = "./", `aria-current` = "page")))
+    }
+    href = if (startsWith(link$href, "https://")) link$href else paste0("project/", link$href)
+    tags$li(a(link$text, href = href))
+  })
+}
+
+ui = bootstrapPage(
+  title = paste("Live planner ·", site_nav$title),
+  lang = "en",
+  theme = bslib::bs_theme(version = 3, bootswatch = "cerulean"),
+  tags$nav(class = "navbar navbar-default navbar-static-top", `aria-label` = "Project website",
+    div(class = "container",
+      div(class = "navbar-header",
+        tags$button(type = "button", class = "navbar-toggle collapsed",
+          `data-toggle` = "collapse", `data-target` = "#project-nav",
+          `aria-controls` = "project-nav", `aria-expanded` = "false",
+          span(class = "sr-only", "Toggle navigation"),
+          span(class = "icon-bar"), span(class = "icon-bar"), span(class = "icon-bar")
+        ),
+        a(site_nav$title, href = "project/index.html", class = "navbar-brand")
+      ),
+      div(id = "project-nav", class = "navbar-collapse collapse",
+        tags$ul(class = "nav navbar-nav", site_links(site_nav$left)),
+        tags$ul(class = "nav navbar-nav navbar-right", site_links(site_nav$right))
+      )
+    )
+  ),
+  live_planner
 )
 
 server = function(input, output, session) {
@@ -255,7 +254,7 @@ server = function(input, output, session) {
       scale_x_continuous(breaks = 1:10) +
       scale_y_continuous(labels = count_label) +
       scale_color_viridis_d(end = 0.65) +
-      labs(x = "Number of dishes", y = "Estimated diners reached (of 5,000)", color = NULL, linetype = NULL) +
+      labs(x = "Number of dishes", y = "Estimated diners reached", color = NULL, linetype = NULL) +
       theme_minimal(base_size = 13) +
       theme(legend.position = "bottom")
   }, alt = "Estimated reach of the coverage and popularity menus at each size.")
@@ -313,7 +312,7 @@ server = function(input, output, session) {
       scale_x_continuous(breaks = 1:10) +
       scale_y_continuous(limits = c(0.5, 1), labels = scales::percent) +
       scale_color_viridis_d(end = 0.65) +
-      labs(x = "Number of dishes", y = "Diners reached", color = NULL, linetype = NULL) +
+      labs(x = "Number of dishes", y = "Diners reached (%)", color = NULL, linetype = NULL) +
       theme_minimal(base_size = 14) +
       theme(legend.position = "bottom")
   }, alt = "Share of diners reached by each starting menu at sizes one through ten.")

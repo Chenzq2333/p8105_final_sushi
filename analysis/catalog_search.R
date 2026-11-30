@@ -27,6 +27,35 @@ catalog_fill = function(liked, kept, options, places) {
   best
 }
 
+# Any menu that improves on this one can afford to miss only so many diners.
+# Count those who like just one dish to narrow down the combinations to check.
+check_larger_menu = function(liked, menu, sole_likes, reachable_n) {
+  size = length(menu$columns)
+  allowed_misses = reachable_n - menu$count - 1L
+  sole_dishes = which(sole_likes > 0)
+  max_omitted = sum(cumsum(sort(sole_likes[sole_dishes])) <= allowed_misses)
+  other_dishes = which(sole_likes == 0)
+  min_kept = max(length(sole_dishes) - max_omitted, size - length(other_dishes))
+  max_kept = min(size, length(sole_dishes))
+  if (min_kept > max_kept) return(menu)
+  if (size - min_kept > 2) return(NULL)
+
+  counts_to_try = seq.int(min_kept, max_kept)
+  # Skip large searches; a skipped menu keeps its one-swap result.
+  if (sum(choose(length(sole_dishes), counts_to_try)) > 1000) return(NULL)
+  for (n_kept in counts_to_try) {
+    sets = combn(seq_along(sole_dishes), n_kept, simplify = FALSE)
+    for (positions in sets) {
+      kept = sole_dishes[positions]
+      omitted = setdiff(sole_dishes, kept)
+      if (sum(sole_likes[omitted]) > allowed_misses) next
+      candidate = catalog_fill(liked, kept, other_dishes, size - n_kept)
+      if (candidate$count > menu$count) menu = candidate
+    }
+  }
+  menu
+}
+
 catalog_select_menus = function(liked) {
   dish_ids = as.integer(colnames(liked))
   all_dishes = seq_along(dish_ids)
@@ -34,10 +63,9 @@ catalog_select_menus = function(liked) {
   likes_per_diner = rowSums(liked)
   reachable_n = sum(likes_per_diner > 0)
   sole_likes = colSums(liked[likes_per_diner == 1, , drop = FALSE])
-  sole_dishes = which(sole_likes > 0)
   # Omitting a diner's sole liked dish makes them unreachable.
   sole_counts = sort(sole_likes, decreasing = TRUE)
-  bound = map_int(1:10, ~ reachable_n - sum(tail(sole_counts, -.x)))
+  bound = reachable_n - (sum(sole_counts) - cumsum(sole_counts)[1:10])
   popular = map(1:10, ~ head(popularity_order, .x))
   joint = vector("list", 10)
   method = character(10)
@@ -79,29 +107,11 @@ catalog_select_menus = function(liked) {
     if (best > before_swaps) method[size] = paste(method[size], "+ improving swaps")
     if (best == bound[size]) proof[size] = "Single-option diner bound"
 
-    # A better menu can miss at most this many reachable diners.
-    # Check eligible sole-option dishes before filling the last two places.
-    allowed = reachable_n - best - 1L
-    if (best < bound[size] && allowed %in% 0:3) {
-      can_omit = sole_dishes[sole_likes[sole_dishes] <= allowed]
-      omit_sets = list(integer())
-      for (n_omit in seq_len(min(length(can_omit), allowed))) {
-        sets = combn(seq_along(can_omit), n_omit, function(i) can_omit[i], simplify = FALSE)
-        omit_sets = c(omit_sets, sets)
-      }
-      possible = keep(omit_sets, ~ sum(sole_likes[.x]) <= allowed) |>
-        map(~ setdiff(sole_dishes, .x)) |>
-        keep(~ length(.x) <= size)
-      if (all(size - lengths(possible) <= 2)) {
-        optional_dishes = setdiff(all_dishes, sole_dishes)
-        for (kept in possible) {
-          candidate = catalog_fill(liked, kept, optional_dishes, size - length(kept))
-          if (candidate$count > best) {
-            selected = candidate$columns
-            best = candidate$count
-            method[size] = "Single-option dish enumeration"
-          }
-        }
+    if (best < bound[size]) {
+      checked = check_larger_menu(liked, list(columns = selected, count = best), sole_likes, reachable_n)
+      if (!is.null(checked)) {
+        if (checked$count > best) method[size] = "Single-option dish enumeration"
+        selected = checked$columns
         proof[size] = "Single-option dish enumeration"
       }
     }

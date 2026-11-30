@@ -4,109 +4,109 @@ title: "The ten-dish menu"
 
 ```{r setup, include=FALSE}
 library(tidyverse)
+knitr::opts_chunk$set(echo = FALSE)
 read_result = function(file) read_csv(file.path("../results/tables", file), show_col_types = FALSE)
 menus = read_result("menus.csv")
-membership = read_result("menu_items.csv")
-items = read_result("item_popularity.csv") |> arrange(sushi)
-custom = read_result("shared_custom.csv") |>
+comparison = read_result("menu_comparison.csv") |> arrange(size)
+dishes = read_result("item_popularity.csv") |>
+  arrange(item_id) |>
+  mutate(bit = 2 ^ (row_number() - 1L))
+
+# Give each dish a bit so the browser can look up the exact set of checked dishes.
+menu_keys = read_result("menu_items.csv") |>
+  left_join(select(dishes, item_id, bit), by = "item_id") |>
+  summarize(mask = sum(bit), .by = menu_id)
+changes = read_result("shared_custom.csv") |>
   select(menu_id, strategy, gained, lost) |>
   pivot_wider(names_from = strategy, values_from = c(gained, lost))
-comparison = read_result("menu_comparison.csv") |> arrange(size)
-number = scales::label_comma(accuracy = 1)
-pct = scales::label_percent(accuracy = .01)
-diner_count = function(n) str_c(number(n), if_else(n == 1, " diner", " diners"))
-```
+scores = menu_keys |>
+  left_join(select(menus, menu_id, covered), by = "menu_id") |>
+  left_join(changes, by = "menu_id") |>
+  arrange(mask)
+stopifnot(all(scores$mask == seq_len(2 ^ nrow(dishes) - 1)), !anyNA(scores))
 
-All 5,000 diners ranked these ten dishes. The **coverage menu** gives the most diners at least one of their top three. The **popularity menu** takes the dishes that appeared most often in diners' top three. Choose a menu size, then add or remove dishes to see who gets a favorite.
-
-```{r planner, echo=FALSE, results='asis'}
-menu_link = function(id, label, style, action = label) {
-  str_c('<a class="', style, '" href="#menu-', id, '" aria-label="',
-        htmltools::htmlEscape(action, attribute = TRUE), '">',
-        htmltools::htmlEscape(label), '</a>')
-}
-dish_count = function(n) str_c(n, if_else(n == 1, " dish", " dishes"))
-
-cat('<nav class="menu-sizes" aria-label="Choose a menu size"><b>Number of dishes</b><br>',
-    menu_link(comparison$optimized_menu_id, comparison$size, "btn btn-default",
-              str_c("Coverage menu for ", dish_count(comparison$size))), '</nav>\n')
-
-# Each button links to the menu that results from adding or removing that dish.
-dishes_by_menu = split(membership$item_id, membership$menu_id)
-dishes_by_menu[["0"]] = integer(0)
-dish_key = function(ids) paste0("menu/", paste(sort(ids), collapse = ","))
-id_by_dishes = setNames(names(dishes_by_menu), map_chr(dishes_by_menu, dish_key))
-menu_names = setNames(menus$dishes, menus$menu_id)
-
-comparisons = with(comparison,
-  str_c('<h2>Two menus for ', dish_count(size), '</h2>',
-    '<table class="table strategy-table"><thead><tr><th scope="col">Menu</th>',
-    '<th scope="col">Coverage menu</th><th scope="col">Popularity menu</th></tr></thead><tbody>',
-    '<tr><th scope="row">Dishes</th><td>', htmltools::htmlEscape(menu_names[as.character(optimized_menu_id)]),
-    '</td><td>', htmltools::htmlEscape(menu_names[as.character(popular_menu_id)]), '</td></tr>',
-    '<tr><th scope="row">Diners reached</th><td>', number(optimized_covered), ' (', pct(optimized_coverage),
-    ')</td><td>', number(popular_covered), ' (', pct(popular_coverage), ')</td></tr>',
-    '<tr><th scope="row">Start here</th><td>',
-    menu_link(optimized_menu_id, 'Use coverage menu', 'comparison-link'), '</td><td>',
-    menu_link(popular_menu_id, 'Use popularity menu', 'comparison-link'), '</td></tr></tbody></table>')
+# The leading zero in each vector supplies the empty order at browser index zero.
+planner_data = list(
+  total = unique(menus$total),
+  reached = c(0, scores$covered),
+  coverage = list(
+    start = c(0, menu_keys$mask[match(comparison$optimized_menu_id, menu_keys$menu_id)]),
+    gained = c(0, scores$gained_recommended), lost = c(0, scores$lost_recommended)
+  ),
+  popularity = list(
+    start = c(0, menu_keys$mask[match(comparison$popular_menu_id, menu_keys$menu_id)]),
+    gained = c(0, scores$gained_popular), lost = c(0, scores$lost_popular)
+  )
 )
-default_id = comparison$optimized_menu_id[comparison$size == 3]
-
-# The default card comes last so CSS can hide it when another card is targeted.
-cards = menus |>
-  add_row(menu_id = 0, size = 0) |>
-  left_join(select(comparison, size, popular_menu_id), by = "size") |>
-  left_join(custom, by = "menu_id") |>
-  arrange(menu_id == default_id)
-
-cat('<div class="menu-results">\n')
-for (i in seq_len(nrow(cards))) {
-  menu = cards[i, ]
-  selected = dishes_by_menu[[as.character(menu$menu_id)]]
-  includes = items$item_id %in% selected
-  targets = map_chr(items$item_id, function(dish) {
-    changed = if (dish %in% selected) setdiff(selected, dish) else c(selected, dish)
-    id_by_dishes[[dish_key(changed)]]
-  })
-  buttons = menu_link(targets, if_else(includes, str_c("✓ ", items$sushi), items$sushi),
-                      if_else(includes, "btn btn-primary", "btn btn-default"),
-                      str_c(if_else(includes, "Remove ", "Add "), items$sushi))
-
-  card_class = if (menu$menu_id == default_id) "menu-card starting-menu" else "menu-card"
-  cat('<section class="', card_class, '" id="menu-', menu$menu_id, '" tabindex="-1">',
-      comparisons[menu$size], '<h2>Your order <small>', dish_count(menu$size), '</small></h2>',
-      '<p class="dish-buttons">', str_c(buttons, collapse = " "), '</p>', sep = "")
-  if (menu$size == 0) {
-    cat('<p class="menu-score">Choose a dish to start your order.</p>')
-  } else {
-    cat('<p><b>On the menu</b> &nbsp;', htmltools::htmlEscape(menu$dishes),
-        '</p><p class="menu-score"><strong>', number(menu$covered), ' of ', number(menu$total),
-        '</strong> diners get a top-three choice (', pct(menu$coverage), ').</p>', sep = "")
-    if (menu$menu_id == menu$popular_menu_id) {
-      reference = "coverage"
-      gained = menu$gained_recommended
-      lost = menu$lost_recommended
-    } else {
-      reference = "popularity"
-      gained = menu$gained_popular
-      lost = menu$lost_popular
-    }
-    if (gained + lost == 0) {
-      cat('<p>Your order reaches the same diners as the ', reference, ' menu.</p>', sep = "")
-    } else {
-      cat('<p>Switching from the ', reference, ' menu to your order gives ', diner_count(gained),
-          ' a top-three choice and costs ', diner_count(lost), ' their last one.</p>', sep = "")
-    }
-  }
-  cat('</section>\n')
-}
-cat('</div>\n')
 ```
 
-<details>
-<summary>Compare coverage across all ten menu sizes</summary>
+All 5,000 diners ranked the same ten dishes. A menu **reaches** a diner when it includes at least one of their top three. The **popularity menu** takes the dishes that appeared most often in the top three. The **coverage menu** compares every combination of the same size and chooses one that reaches the most diners.
 
-```{r coverage-by-size, echo=FALSE, fig.width=7, fig.height=3.6, out.width='100%', fig.alt="The coverage menu reaches more diners than the popularity menu at sizes two through seven. Both reach everyone at eight dishes."}
+## Build an order
+
+Check or uncheck dishes to edit your order. The menu size follows your selection. Choose a size or switch between the coverage and popularity menus to load that menu.
+
+```{r ranked-controls}
+tags = htmltools::tags
+htmltools::tagList(
+  tags$div(class = "order-controls",
+    tags$div(tags$label(`for` = "ranked-size", "Menu size"),
+      tags$select(id = "ranked-size", class = "form-control", map(1:10, function(k) {
+        tags$option(value = k, selected = if (k == 3) "selected",
+                    paste(k, if (k == 1) "dish" else "dishes"))
+      }))),
+    tags$div(tags$label(`for` = "ranked-strategy", "Starting menu"),
+      tags$select(id = "ranked-strategy", class = "form-control",
+        tags$option(value = "coverage", "Coverage menu"),
+        tags$option(value = "popularity", "Popularity menu"))),
+    tags$button(id = "ranked-restore", type = "button", class = "btn btn-default", "Restore menu for this size")
+  ),
+  tags$fieldset(
+    tags$legend("Dishes on your order"),
+    tags$div(class = "dish-choices", map2(dishes$bit, dishes$sushi, function(bit, name) {
+      tags$label(tags$input(type = "checkbox", name = "ranked-dish", value = bit), name)
+    }))
+  ),
+  tags$button(id = "ranked-clear", type = "button", class = "btn btn-default", "Clear order"),
+  tags$noscript("Enable JavaScript to edit this order.")
+)
+```
+
+## Your order
+
+```{=html}
+<div class="order-result" role="status" aria-live="polite" aria-atomic="true">
+  <p><strong id="ranked-reach"></strong></p>
+  <p id="ranked-order"></p>
+</div>
+
+<section id="ranked-comparison">
+  <h3 id="ranked-comparison-title"></h3>
+  <p>Gained counts diners who get a top-three dish only on your order. Lost counts diners who get one only on the menu you’re comparing it with.</p>
+  <table class="table table-condensed" aria-labelledby="ranked-comparison-title">
+    <thead><tr><th scope="col">Measure</th><th scope="col">Coverage menu</th><th scope="col">Popularity menu</th></tr></thead>
+    <tbody>
+      <tr id="ranked-dishes"><th scope="row">Dishes</th><td></td><td></td></tr>
+      <tr id="ranked-baseline-reach"><th scope="row">Diners reached</th><td></td><td></td></tr>
+      <tr id="ranked-gained"><th scope="row">Gained by your order</th><td></td><td></td></tr>
+      <tr id="ranked-lost"><th scope="row">Lost by your order</th><td></td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+```
+
+```{r ranked-data}
+tags$script(id = "ranked-data", type = "application/json",
+            htmltools::HTML(jsonlite::toJSON(planner_data, auto_unbox = TRUE)))
+```
+
+<script src="ranked-planner.js"></script>
+
+## How many dishes reach everyone?
+
+The coverage menu first reaches all 5,000 diners with seven dishes. The popularity menu reaches 4,997 diners with seven and all 5,000 with eight.
+
+```{r coverage-by-size, fig.width=7, fig.height=3.8, out.width='100%', fig.alt="Coverage is higher for the coverage menu at sizes two through seven. It reaches everyone at seven dishes and the popularity menu does so at eight."}
 comparison |>
   select(size, `Coverage menu` = optimized_coverage, `Popularity menu` = popular_coverage) |>
   pivot_longer(-size, names_to = "Menu", values_to = "coverage") |>
@@ -114,13 +114,11 @@ comparison |>
   geom_line(linewidth = 1) +
   geom_point(size = 2) +
   scale_x_continuous(breaks = 1:10) +
-  scale_y_continuous(limits = c(0.5, 1), labels = scales::percent) +
+  scale_y_continuous(labels = scales::label_percent()) +
   scale_color_viridis_d(end = 0.65) +
-  labs(x = "Number of dishes", y = "Share of diners with a top-three choice") +
+  labs(x = "Number of dishes", y = "Diners reached (%)") +
   theme_minimal(base_size = 13) +
   theme(legend.position = "bottom", legend.title = element_blank())
 ```
-
-</details>
 
 [Explore the 100-dish catalog](catalog.html) · [How we counted diners](report.html)

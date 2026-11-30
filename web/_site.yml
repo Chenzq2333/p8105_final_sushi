@@ -9,6 +9,8 @@ navbar:
       href: planner.html
     - text: "100-dish menu"
       href: catalog.html
+    - text: "Live planner"
+      href: live.html
     - text: "Report"
       href: report.html
   right:

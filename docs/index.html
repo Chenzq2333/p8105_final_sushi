@@ -242,6 +242,9 @@ $(document).ready(function () {
   <a href="catalog.html">100-dish menu</a>
 </li>
 <li>
+  <a href="live.html">Live planner</a>
+</li>
+<li>
   <a href="report.html">Report</a>
 </li>
       </ul>
@@ -266,9 +269,10 @@ Menu for Group Preferences</h1>
 
 <p>Your class is ordering sushi to share. When you can choose only a few
 dishes, which combination gives the most diners a favorite?</p>
-<p>Suppose you can order two dishes. Fatty tuna and tuna appeared most
-often in the top three of 5,000 survey diners. If fatty tuna is already
-on the table, compare what happens when you add tuna or shrimp.</p>
+<p>Suppose you can order two dishes. In a survey of 5,000 diners, fatty
+tuna and tuna appeared most often in people’s top three. If you’ve
+already ordered fatty tuna, how many more diners get a favorite when you
+add tuna? What if you order shrimp instead?</p>
 <table>
 <colgroup>
 <col width="33%" />
@@ -295,18 +299,20 @@ on the table, compare what happens when you add tuna or shrimp.</p>
 </tr>
 </tbody>
 </table>
-<p>Adding <strong>shrimp reaches 274 more diners</strong>. More of
-tuna’s fans already had a favorite on the table.</p>
+<p>Ordering <strong>shrimp reaches 274 more diners</strong> than
+ordering tuna. More of tuna’s fans already had a favorite on the
+table.</p>
 <div id="plan-an-order" class="section level2">
 <h2>Plan an order</h2>
 <p>Both planners compare menus of one to ten dishes.</p>
 <ul>
 <li><a href="planner.html"><strong>Ten dishes everyone
-ranked.</strong></a> Change the order and count exactly how many diners
-get a top-three choice.</li>
+ranked.</strong></a> Pick the dishes you would order and see exactly how
+many diners get a top-three choice.</li>
 <li><a href="catalog.html"><strong>100 dishes in the ratings
-survey.</strong></a> Each diner rated ten dishes. Try a swap and see how
-much of the menu’s estimated reach comes from recorded likes.</li>
+survey.</strong></a> Each diner rated ten dishes. Compare replacements
+and see how much of each menu’s estimated reach comes from recorded
+likes.</li>
 </ul>
 <details>
 <summary>
@@ -690,14 +696,19 @@ and excluded the second.</p>
 </tbody>
 </table>
 </details>
-<p>The <a href="report.html">report</a> tests how the menus perform for
-diners whose answers were set aside when we chose the menus and how well
-rankings help predict ratings that we hid for testing.</p>
+<p>We also chose three dishes using one group of diners and checked the
+order on another 1,000. Among the ten dishes everyone ranked, the
+coverage menu gave <strong>937 diners</strong> a top-three choice,
+compared with <strong>874</strong> for the popularity menu. In the
+100-dish catalog, too many scores were missing to tell which order
+reached more test diners. The <a href="report.html">report</a> shows
+what we could verify in each case.</p>
 <p>Haojian Lin · Ruoqi Wang · Yahan Xue · Zhiquan Chen · Zhuoxuan
 Li<br />
-<a href="https://github.com/Chenzq2333/p8105_final_sushi">Project
-repository</a> · <a href="https://www.kamishima.net/sushi/">Toshihiro
-Kamishima’s SUSHI Preference Data Set</a></p>
+<a href="https://github.com/Chenzq2333/p8105_final_sushi"
+target="_blank" rel="noopener">Project repository</a> · <a
+href="https://www.kamishima.net/sushi/" target="_blank"
+rel="noopener">Toshihiro Kamishima’s SUSHI Preference Data Set</a></p>
 </div>
 
 
