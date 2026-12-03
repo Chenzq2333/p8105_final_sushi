@@ -1,0 +1,6 @@
+scenario,menu,total_price,covered,coverage,coverage_change_pp
+Unconstrained,"Shrimp, Sea Eel, Fatty Tuna",8.31633313656041,4655,0.931,0
+Popularity-based,"Tuna, Sea Urchin, Fatty Tuna",9.64746097337007,4401,0.8802,-5.080000000000007
+Shellfish exclusion,"Sea Eel, Salmon Roe, Fatty Tuna",9.17327594123049,4529,0.9058,-2.52
+At least one non-seafood dish,"Shrimp, Egg, Fatty Tuna",7.35634199134199,4428,0.8856,-4.539999999999999
+Budget <= 6,"Shrimp, Sea Eel, Tuna",5.7056031090122,4021,0.8042,-12.680000000000003

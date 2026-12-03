@@ -1,0 +1,8 @@
+dimension,subgroup,train_n,test_n,local_menu,general_menu,same_as_general,local_covered,general_covered,local_coverage,general_coverage,diff_vs_general_pp,lower_pp,upper_pp
+Region,East Japan,2744,704,"Shrimp, Sea Eel, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",TRUE,658,658,0.9346590909090909,0.9346590909090909,0,0,0
+Region,West Japan,1256,296,"Shrimp, Sea Eel, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",TRUE,279,279,0.9425675675675675,0.9425675675675675,0,0,0
+Gender,Male,1904,469,"Shrimp, Sea Eel, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",TRUE,445,445,0.9488272921108742,0.9488272921108742,0,0,0
+Gender,Female,2096,531,"Shrimp, Salmon Roe, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",FALSE,496,492,0.9340866290018832,0.9265536723163842,0.7532956685499026,-1.8832391713747614,3.2062146892655083
+Age,Under 30,1383,328,"Shrimp, Salmon Roe, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",FALSE,301,304,0.9176829268292683,0.926829268292683,-0.9146341463414642,-3.9634146341463428,2.1341463414634156
+Age,30-49,2307,593,"Shrimp, Sea Eel, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",TRUE,557,557,0.93929173693086,0.93929173693086,0,0,0
+Age,50+,310,79,"Tuna, Sea Urchin, Fatty Tuna","Shrimp, Sea Eel, Fatty Tuna",FALSE,74,76,0.9367088607594937,0.9620253164556962,-2.5316455696202556,-8.860759493670885,2.5316455696202564
