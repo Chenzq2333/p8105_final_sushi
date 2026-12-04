@@ -1,0 +1,292 @@
+
+```{r eda-setup, include=FALSE}
+if (!exists("read_result")) {
+  library(tidyverse)
+
+  # Find the results/tables directory whether this file
+  # is knitted independently or included in the main report.
+  possible_table_dirs <- c(
+    "../results/tables",
+    "../../results/tables"
+  )
+
+  table_dir <- possible_table_dirs[
+    dir.exists(possible_table_dirs)
+  ][1]
+
+  if (is.na(table_dir)) {
+    stop("Cannot find results/tables directory.")
+  }
+
+  read_result <- function(file) {
+    read_csv(
+      file.path(table_dir, file),
+      show_col_types = FALSE
+    )
+  }
+
+  number <- function(x, digits = 0) {
+    format(round(x, digits), big.mark = ",", trim = TRUE)
+  }
+
+  pct <- function(x, digits = 1) {
+    paste0(round(100 * x, digits), "%")
+  }
+
+  rating_points <- function(x) {
+    round(x, 2)
+  }
+
+  theme_set(
+    theme_minimal(base_size = 12) +
+      theme(
+        plot.title = element_text(
+          face = "bold",
+          color = "#23596b"
+        ),
+        axis.title = element_text(
+          color = "#23596b"
+        ),
+        panel.grid.minor = element_blank()
+      )
+  )
+}
+```
+
+## Data and Exploratory Analysis
+
+### Rating distribution
+
+The Set B survey contains 50,000 observed ratings from 5,000 respondents, with each respondent rating 10 assigned sushi items from the 100-item catalog. Ratings range from 0 (the lowest observed rating) to 4 (the highest). The original value -1 indicates that an item was not rated and is excluded from the rating analysis.
+
+We define a rating of 3 or 4 as a positive rating ("Like"). Across all observed ratings, the pooled positive-rating share is 60.2%.
+
+```{r eda-rating-table}
+rating_dist <- read_result("eda_rating_dist.csv")
+
+knitr::kable(
+  rating_dist |>
+    mutate(
+      share = pct(share),
+      is_like = if_else(is_like, "Like", "Not like")
+    ),
+  col.names = c(
+    "Rating",
+    "Number of ratings",
+    "Share",
+    "Classification"
+  ),
+  caption = "Distribution of the 50,000 observed sushi ratings"
+)
+```
+
+```{r eda-rating-dist, fig.alt="Bar chart showing the distribution of 50,000 sushi ratings from 0 to 4, with ratings of 3 and 4 highlighted."}
+rating_dist <- read_result("eda_rating_dist.csv")
+
+ggplot(
+  rating_dist,
+  aes(
+    x = factor(rating),
+    y = n_ratings,
+    fill = is_like
+  )
+) +
+  geom_col(width = 0.7) +
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "#8a9ba3",
+      "TRUE" = "#34758a"
+    ),
+    labels = c(
+      "FALSE" = "Ratings 0–2",
+      "TRUE" = "Ratings 3–4"
+    ),
+    name = "Rating group"
+  ) +
+  scale_y_continuous(
+    labels = scales::comma
+  ) +
+  labs(
+    title = "Distribution of Sushi Ratings",
+    x = "Observed rating",
+    y = "Number of ratings"
+  ) +
+  theme(
+    legend.position = "top"
+  )
+```
+
+The pooled positive-rating share weights each individual rating equally. In contrast, the mean item-level like share gives each of the 100 sushi items equal weight. These two quantities differ because items receive very different numbers of ratings. The pooled share is therefore influenced more strongly by frequently rated items, whereas the item-level average treats popular and rarely rated items equally.
+
+### Exposure bias across the 100-item catalog
+
+The Set B design collects only 10 ratings per respondent from a catalog of 100 items. Thus, approximately 90% of the respondent-item combinations are unobserved. These missing ratings should not automatically be interpreted as dislikes.
+
+The number of observed ratings varies substantially across sushi items. We examine whether this variation is associated with `shop_freq`, the frequency with which an item is available in shops.
+
+```{r eda-exposure-summary}
+item_features <- read_result("eda_item_features.csv")
+
+exposure_r <- cor(
+  item_features$shop_freq,
+  item_features$n_ratings
+)
+
+exposure_summary <- tibble(
+  Statistic = c(
+    "Minimum ratings per item",
+    "Median ratings per item",
+    "Maximum ratings per item",
+    "Correlation: shop frequency and rating count"
+  ),
+  Value = c(
+    number(min(item_features$n_ratings)),
+    number(median(item_features$n_ratings)),
+    number(max(item_features$n_ratings)),
+    sprintf("%.4f", exposure_r)
+  )
+)
+
+knitr::kable(
+  exposure_summary,
+  caption = "Variation in item exposure across the sushi catalog"
+)
+```
+
+```{r eda-exposure-bias, fig.alt="Scatter plot of shop frequency versus number of observed ratings for 100 sushi items, with a fitted linear trend."}
+ggplot(
+  item_features,
+  aes(
+    x = shop_freq,
+    y = n_ratings
+  )
+) +
+  geom_point(
+    color = "#34758a",
+    alpha = 0.75,
+    size = 2
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = FALSE,
+    color = "#d97742",
+    linewidth = 1
+  ) +
+  annotate(
+    "label",
+    x = Inf,
+    y = -Inf,
+    hjust = 1.05,
+    vjust = -0.5,
+    label = paste0(
+      "r = ", sprintf("%.3f", exposure_r),
+      "\nMin = ", min(item_features$n_ratings),
+      "\nMedian = ", median(item_features$n_ratings),
+      "\nMax = ", max(item_features$n_ratings)
+    ),
+    size = 3.5
+  ) +
+  scale_y_continuous(
+    labels = scales::comma
+  ) +
+  labs(
+    title = "Item Exposure Is Strongly Related to Shop Frequency",
+    x = "Shop frequency",
+    y = "Number of observed ratings"
+  )
+```
+
+The correlation between shop frequency and observed rating count is approximately 0.997. This extremely strong association indicates that exposure is highly uneven across items. The missingness in Set B should therefore not be treated as completely at random (MCAR): items that are more commonly available in shops receive substantially more ratings.
+
+### Flavor and price profiles
+
+We next explore how item-level like share varies with sushi characteristics. The `heaviness` variable ranges from 0 (rich and oily) to 4 (light and refreshing). Point color represents the standardized price variable.
+
+The raw item-level like share is calculated from the observed ratings for each item. Items with fewer ratings have less precise estimates, so the empirical Bayes adjusted like share is also retained in the output table for subsequent analyses.
+
+```{r eda-flavor-summary}
+price_r <- cor(
+  item_features$price,
+  item_features$like_share
+)
+
+heaviness_r <- cor(
+  item_features$heaviness,
+  item_features$like_share
+)
+
+flavor_summary <- tibble(
+  Relationship = c(
+    "Price and item-level like share",
+    "Heaviness and item-level like share"
+  ),
+  Correlation = c(
+    sprintf("%.2f", price_r),
+    sprintf("%.2f", heaviness_r)
+  )
+)
+
+knitr::kable(
+  flavor_summary,
+  caption = "Correlations between sushi characteristics and like share"
+)
+```
+
+```{r eda-flavor-profile, fig.alt="Scatter plot of sushi heaviness from rich and oily to light and refreshing versus item-level like share, with point color representing standardized price and selected items labeled."}
+label_items <- item_features |>
+  filter(
+    str_detect(
+      str_to_lower(sushi),
+      "fatty tuna|mildly fatty tuna|sea urchin|salmon roe|^tuna$|^shrimp$|sea eel|cucumber roll"
+    )
+  )
+
+ggplot(
+  item_features,
+  aes(
+    x = heaviness,
+    y = like_share,
+    color = price
+  )
+) +
+  geom_point(
+    size = 2.8,
+    alpha = 0.85
+  ) +
+  geom_text(
+    data = label_items,
+    aes(label = sushi),
+    color = "#23596b",
+    size = 3,
+    nudge_y = 0.025,
+    check_overlap = TRUE,
+    show.legend = FALSE
+  ) +
+  scale_color_gradient(
+    low = "#8a9ba3",
+    high = "#d97742",
+    name = "Standardized\nprice"
+  ) +
+  scale_x_continuous(
+    breaks = 0:4,
+    labels = c(
+      "0\nRich/Oily",
+      "1",
+      "2",
+      "3",
+      "4\nLight/Refreshing"
+    )
+  ) +
+  scale_y_continuous(
+    labels = scales::percent,
+    limits = c(0, 1)
+  ) +
+  labs(
+    title = "Sushi Flavor, Price, and Positive Ratings",
+    x = "Heaviness",
+    y = "Item-level like share"
+  )
+```
+
+Price has a positive correlation with item-level like share (approximately 0.41), while heaviness has a negative correlation (approximately -0.23). These are exploratory associations rather than causal effects. The patterns suggest that preferences vary across the catalog and motivate considering complementary flavor profiles when selecting a shared menu.
+
