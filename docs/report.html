@@ -533,6 +533,301 @@ their ratings and the competing predictions together.</p>
 </tbody>
 </table>
 </details>
+<div id="rating-prediction-and-matrix-factorization"
+class="section level3">
+<h3>Rating Prediction and Matrix Factorization</h3>
+<p>Predicting individual sushi preferences is challenging because each
+respondent rated only 10 of the 100 sushi items in Set B. To evaluate
+predictive performance under sparse-rating conditions, we divided the
+5,000 respondents into training (3,500), validation (500), and test
+(1,000) sets. For each validation and test respondent, five ratings were
+treated as visible, while the remaining five were held out for
+evaluation. We compared five rating prediction models: a dish-mean
+baseline, a Set B-only rating model, a personalized rating model
+incorporating Set A rankings, a biased matrix factorization model, and a
+hybrid model combining personalized and matrix factorization
+predictions. The biased matrix factorization model represents each
+rating as the sum of a global mean, respondent and item biases, and the
+inner product of respondent and item latent factors. We implemented
+alternating least squares (ALS) in R with separate regularization
+penalties for biases and latent factors to reduce overfitting under
+sparse-rating conditions. For new respondents, the learned item
+parameters were held fixed, and respondent-specific parameters were
+estimated using only the five visible ratings. All predicted ratings
+were restricted to the original rating scale of 0–4.</p>
+<div id="hyperparameter-tuning" class="section level4">
+<h4>Hyperparameter Tuning</h4>
+<p>We evaluated 27 combinations of latent dimensions and regularization
+penalties. The optimal configuration was selected by minimizing
+validation RMSE for the 90 dishes outside Set A. The selected model used
+eight latent factors, a bias penalty of 2, and a latent factor penalty
+of 20. This configuration achieved a validation RMSE of approximately
+1.10 for dishes outside Set A. Separate regularization allowed the model
+to control the complexity of latent preferences while retaining
+respondent-specific rating tendencies.</p>
+<p><img src="report_files/figure-html/mf-tuning-plot-1.png" alt="Validation RMSE across latent dimensions and regularization penalties." width="100%" style="max-width: 620px;" /></p>
+</div>
+<div id="model-performance-comparison" class="section level4">
+<h4>Model Performance Comparison</h4>
+<p>The personalized rating model and the hybrid model achieved the
+lowest test RMSE of approximately 1.03 across all dishes. For dishes
+outside Set A, both models achieved an RMSE of approximately 1.10,
+compared with 1.11 for biased ALS, 1.12 for the Set B-only model, and
+1.20 for the dish-mean baseline. Although matrix factorization improved
+prediction accuracy relative to the dish-mean baseline, combining latent
+factors with the personalized rating model provided little additional
+improvement. The estimated coefficient of the matrix factorization
+prediction in the hybrid model was only 0.0038, suggesting that it
+contributed limited additional predictive information. Given its
+comparable predictive performance and simpler structure, we retained the
+personalized rating model as the primary rating prediction approach.</p>
+<table>
+<caption>Test RMSE comparison across five rating prediction
+models.</caption>
+<thead>
+<tr class="header">
+<th align="left">Model</th>
+<th align="right">All dishes</th>
+<th align="right">Shared dishes</th>
+<th align="right">Outside Set A</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Personalized rating</td>
+<td align="right">1.032</td>
+<td align="right">0.796</td>
+<td align="right">1.102</td>
+</tr>
+<tr class="even">
+<td align="left">Hybrid (Personalized + MF)</td>
+<td align="right">1.032</td>
+<td align="right">0.795</td>
+<td align="right">1.102</td>
+</tr>
+<tr class="odd">
+<td align="left">MF (Biased ALS)</td>
+<td align="right">1.117</td>
+<td align="right">1.136</td>
+<td align="right">1.111</td>
+</tr>
+<tr class="even">
+<td align="left">B-only rating</td>
+<td align="right">1.130</td>
+<td align="right">1.159</td>
+<td align="right">1.119</td>
+</tr>
+<tr class="odd">
+<td align="left">Dish mean</td>
+<td align="right">1.192</td>
+<td align="right">1.179</td>
+<td align="right">1.197</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="logistic-basket-coverage-calibration" class="section level4">
+<h4>Logistic Basket Coverage Calibration</h4>
+<p>Converting predicted ratings into binary preferences using a hard
+threshold substantially underestimated basket coverage. This approach
+was particularly problematic for less popular dishes, as predicted
+ratings tended to shrink toward average preferences. To address this
+limitation, we fitted a logistic regression model to estimate the
+probability that a respondent would like a particular sushi item. These
+probabilities were then used to estimate expected basket coverage. For a
+basket of three dishes, the observed coverage was 915 out of 1,000 test
+respondents. The hard-threshold approach estimated coverage of only 676
+respondents, whereas the logistic approach estimated approximately 917
+respondents. Similar improvements were observed across basket sizes from
+one to five. The probabilistic approach produced coverage estimates
+substantially closer to the observed values and avoided assigning zero
+predicted preference probabilities to the identified less popular
+dishes.</p>
+<p><img src="report_files/figure-html/mf-calibration-plot-1.png" alt="" width="100%" style="max-width: 620px;" /></p>
+</div>
+<div id="uncertainty-in-model-performance" class="section level4">
+<h4>Uncertainty in Model Performance</h4>
+<p>To assess whether the observed differences in predictive performance
+were statistically meaningful, we conducted a paired respondent-level
+bootstrap with 2,000 repetitions using test ratings outside Set A. The
+RMSE difference between the personalized rating model and biased ALS was
+−0.00869 (95% CI: −0.0185 to 0.00166). The difference between biased ALS
+and the Set B-only model was −0.00858 (95% CI: −0.0176 to 0.000285).
+Both confidence intervals included zero, indicating that neither
+improvement was statistically significant at the 5% level. These
+findings suggest that the additional complexity of matrix factorization
+does not necessarily translate into substantial predictive gains under
+sparse-rating conditions.</p>
+<table>
+<caption>Paired respondent-level bootstrap confidence
+intervals.</caption>
+<thead>
+<tr class="header">
+<th align="left">Model comparison</th>
+<th align="right">RMSE difference</th>
+<th align="right">95% CI lower</th>
+<th align="right">95% CI upper</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Personalized vs MF</td>
+<td align="right">-0.00869</td>
+<td align="right">-0.01854</td>
+<td align="right">0.00166</td>
+</tr>
+<tr class="even">
+<td align="left">MF vs B-only</td>
+<td align="right">-0.00858</td>
+<td align="right">-0.01764</td>
+<td align="right">0.00028</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="personal-flavor-preferences" class="section level4">
+<h4>Personal Flavor Preferences</h4>
+<p>We further investigated whether incorporating individual preferences
+for rich versus light sushi could improve rating predictions,
+particularly for less popular dishes outside Set A. A
+respondent-specific flavor preference score was constructed using
+available ratings and interacted with item richness. The estimated
+interaction coefficient was positive (0.0654), suggesting that
+respondents who preferred richer sushi tended to give relatively higher
+ratings to richer items. However, conventional regression significance
+should be interpreted cautiously because multiple ratings were obtained
+from each respondent. Adding flavor preference features did not
+meaningfully reduce test RMSE. For cold dishes outside Set A,
+sensitivity increased from 1.85% to 5.56%, while specificity remained at
+100%. Despite this modest improvement, sensitivity remained low, and the
+extended model did not demonstrate a clear overall predictive advantage.
+We therefore retained the original personalized rating model for its
+simplicity and comparable predictive performance.</p>
+<table style="width:100%;">
+<caption>Test performance with and without personal flavor
+features.</caption>
+<colgroup>
+<col width="27%" />
+<col width="23%" />
+<col width="6%" />
+<col width="6%" />
+<col width="9%" />
+<col width="12%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Subset</th>
+<th align="left">Model</th>
+<th align="right">RMSE</th>
+<th align="right">MAE</th>
+<th align="right">Accuracy</th>
+<th align="right">Sensitivity</th>
+<th align="right">Specificity</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">All dishes</td>
+<td align="left">Personalized rating</td>
+<td align="right">1.032</td>
+<td align="right">0.809</td>
+<td align="right">0.671</td>
+<td align="right">0.529</td>
+<td align="right">0.885</td>
+</tr>
+<tr class="even">
+<td align="left">Shared dishes</td>
+<td align="left">Personalized rating</td>
+<td align="right">0.796</td>
+<td align="right">0.580</td>
+<td align="right">0.759</td>
+<td align="right">0.694</td>
+<td align="right">0.919</td>
+</tr>
+<tr class="odd">
+<td align="left">Outside Set A</td>
+<td align="left">Personalized rating</td>
+<td align="right">1.102</td>
+<td align="right">0.889</td>
+<td align="right">0.641</td>
+<td align="right">0.457</td>
+<td align="right">0.877</td>
+</tr>
+<tr class="even">
+<td align="left">All dishes</td>
+<td align="left">Personalized + Flavor</td>
+<td align="right">1.032</td>
+<td align="right">0.809</td>
+<td align="right">0.669</td>
+<td align="right">0.523</td>
+<td align="right">0.887</td>
+</tr>
+<tr class="odd">
+<td align="left">Shared dishes</td>
+<td align="left">Personalized + Flavor</td>
+<td align="right">0.799</td>
+<td align="right">0.581</td>
+<td align="right">0.754</td>
+<td align="right">0.688</td>
+<td align="right">0.917</td>
+</tr>
+<tr class="even">
+<td align="left">Outside Set A</td>
+<td align="left">Personalized + Flavor</td>
+<td align="right">1.101</td>
+<td align="right">0.888</td>
+<td align="right">0.639</td>
+<td align="right">0.452</td>
+<td align="right">0.880</td>
+</tr>
+<tr class="odd">
+<td align="left">Cold dishes outside Set A</td>
+<td align="left">Personalized rating</td>
+<td align="right">1.148</td>
+<td align="right">0.915</td>
+<td align="right">0.681</td>
+<td align="right">0.019</td>
+<td align="right">1.000</td>
+</tr>
+<tr class="even">
+<td align="left">Cold dishes outside Set A</td>
+<td align="left">Personalized + Flavor</td>
+<td align="right">1.152</td>
+<td align="right">0.919</td>
+<td align="right">0.693</td>
+<td align="right">0.056</td>
+<td align="right">1.000</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="discussion-and-limitations" class="section level4">
+<h4>Discussion and Limitations</h4>
+<p>Our results highlight the distinction between accurate individual
+rating prediction and accurate group-level menu coverage estimation.
+While matrix factorization captured latent preference patterns, its
+improvement over simpler rating models was limited. Incorporating Set A
+rankings provided useful predictive information, particularly for dishes
+shared between the two datasets. Logistic probability estimation
+substantially improved basket coverage estimates for the evaluated
+baskets compared with hard-threshold classification. This finding
+supports the use of probabilistic preference estimates when evaluating
+menus designed to satisfy diverse groups of diners. Several limitations
+should be acknowledged. First, each respondent rated only 10 of the 100
+available sushi items, making individual preferences difficult to
+estimate reliably. Second, less popular dishes had relatively few
+observed ratings, resulting in greater uncertainty in their predicted
+preferences. Third, probabilistic basket coverage estimates depend on
+assumptions about dependence between preferences for different dishes.
+Finally, the original survey population may not fully represent the
+preferences of our current classmates. Overall, the personalized rating
+model provides a practical balance between predictive performance,
+interpretability, and model complexity, while logistic probability
+estimation offers a promising approach to improving group-level coverage
+estimation.</p>
+</div>
+</div>
 </div>
 <div id="how-much-of-a-100-dish-menus-reach-can-we-verify"
 class="section level2">
