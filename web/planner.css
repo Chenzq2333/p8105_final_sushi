@@ -111,16 +111,20 @@ body {
 
 @media (min-width: 768px) and (max-width: 991px) {
   .main-container .navbar > .container { width: 100%; }
-  .main-container .navbar-nav > li > a { padding-inline: 9px; }
+  .main-container .navbar .navbar-brand { font-size: 18px; }
+  .main-container .navbar-nav > li > a {
+    font-size: 14px;
+    padding-inline: 8px;
+  }
 }
 @media (max-width: 991px) {
   /* The R Markdown template also emits plain tables without a scroll wrapper. */
-  .main-container table:has(tr > :nth-child(5)) {
+  .main-container table:has(tr > :nth-child(3)) {
     display: block;
     max-width: 100%;
     overflow-x: auto;
   }
-  .main-container .table-responsive table:has(tr > :nth-child(5)) {
+  .main-container .table-responsive table:has(tr > :nth-child(3)) {
     display: table;
     overflow: visible;
   }
