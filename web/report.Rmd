@@ -244,7 +244,7 @@ The calibration experiment above used a different basket of rated dishes for eac
 ```{asis report-discussion-text, echo=!has_discussion}
 ## 7. Discussion
 
-With three places on the menu, shrimp, sea eel and fatty tuna gave 937 of 1,000 held-out diners a top-three choice. The popularity menu reached 874. The general menu also performed well across age, gender and region. For a class dinner, we would ask everyone to rank a short list and use those rankings to compare menus for the people who are actually coming. A swap shows who gains a favorite and who loses one. [Try the ten-dish planner](planner.html)
+With three places on the menu, shrimp, sea eel and fatty tuna gave 937 of 1,000 held-out diners a top-three choice. The popularity menu reached 874. The general menu also performed well across age, gender and region. For a class dinner, we would ask everyone to rank a short list and use those rankings to compare menus for the people who are actually coming. A swap shows how many people gain a favorite and how many lose one. [Try the ten-dish planner](planner.html)
 
 With 100 dishes, we know less about any one order. A probability model came close to the observed number of diners reached by three-dish test baskets, yet the ten ratings each person supplied leave considerable uncertainty about a single shared order. The catalog planner lets a host see how many diners actually rated a menu dish highly and how many additional diners the model expects to reach. [Explore the 100-dish planner](catalog.html)
 ```

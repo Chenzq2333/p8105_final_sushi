@@ -233,15 +233,13 @@ sub_menu_eval |>
     caption = "Comparison of general and subgroup-specific three-dish menus."
   )
 ```
-Although individual sushi preferences differed across demographic groups, the general menu performed well in all seven subgroups, with test coverage ranging from 92.7% to 96.2%. The same combination of Shrimp, Sea Eel, and Fatty Tuna was selected independently for East Japan, West Japan, males, and respondents aged 30–49.
+The general menu gave 92.7%–96.2% of test diners in each subgroup at least one top-three dish. East and West Japan independently chose the same three dishes in training, choosing shrimp, sea eel and fatty tuna. Men and diners aged 30–49 also chose that menu, so their paired coverage differences are exactly zero.
 
-For the remaining three subgroups, the alternative menus did not provide a clear improvement in test coverage. All paired bootstrap confidence intervals included zero. In particular, the subgroup-specific menu for respondents aged 50 and above had a lower test coverage than the general menu. These findings suggest that a well-chosen menu with complementary dishes can accommodate different preferences without requiring a separate menu for every demographic group. However, the relatively small test sample in the oldest age group limits the precision of this comparison.
-
-For the four subgroups that selected the same menu as the general population, the coverage difference was exactly zero because the two menus were identical.
+Women, diners under 30 and diners aged 50 or older chose different menus in training. For women, switching menus reached four additional test diners (496 versus 492). In the oldest group it reached two fewer (74 versus 76), out of just 79 test diners. All three intervals include zero. These comparisons support using one general menu when planning for a mixed group.
 
 #### Sensitivity Analysis
 
-To examine whether our results depended on the definition of a preferred dish, we repeated the coverage evaluation using three different thresholds: top two, top three, and top four ranked dishes. Both menus were kept fixed as selected from the training data.
+How does the same menu fare when a diner wants one of their top two dishes? We kept the two three-dish menus chosen in training and counted coverage again among the 1,000 test diners, using top-two, top-three and top-four favorites in turn.
 
 ```{r sub-sensitivity, fig.width=7, fig.height=4, fig.alt="Test coverage of optimized and popularity-based menus under three preference thresholds."}
 read_result("subgroup_sensitivity.csv") |>
@@ -443,14 +441,6 @@ sub_pareto |>
   )
 ```
 
-The Pareto frontier identifies menus for which coverage
-cannot be improved without increasing the total price.
-It provides a practical way to choose between competing
-budget and coverage objectives.
+Each point on the frontier gives the greatest coverage available at its price or less. For example, a budget of 6 gives shrimp, sea eel and tuna a price index of 5.71 and coverage of 80.4%. Spending 8.32 on the unrestricted menu raises coverage to 93.1%.
 
-These results are based on full-sample optimization
-rather than independent test-set evaluation. The price
-variable is a normalized index, not an actual monetary
-cost. Ingredient restrictions are based on the available
-dataset categories and should not be interpreted as
-guarantees of food allergy safety.
+These figures describe the full set of 5,000 diners. Prices are relative indices from the survey. The ingredient filters follow its dish categories. A restaurant can confirm ingredients and preparation for diners with food allergies.

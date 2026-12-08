@@ -23,6 +23,7 @@ read_table_file = function(name) {
 }
 count_label = scales::label_comma(accuracy = 1)
 percent_label = scales::label_percent(accuracy = 0.01)
+menu_colours = c("Coverage menu" = "#23596b", "Popularity menu" = "#d97742")
 
 # Shared rankings: every possible menu has a row in menus and one row per dish in menu_items.
 shared_strategies = c("Coverage menu" = "coverage", "Popularity menu" = "popularity")
@@ -303,7 +304,7 @@ server = function(input, output, session) {
       geom_point(data = catalog_baselines(), size = 3) +
       scale_x_continuous(breaks = 1:10) +
       scale_y_continuous(labels = count_label) +
-      scale_color_viridis_d(end = 0.65) +
+      scale_color_manual(values = menu_colours) +
       labs(x = "Number of dishes", y = "Estimated diners reached", color = NULL, linetype = NULL) +
       theme_minimal(base_size = 13) +
       theme(legend.position = "bottom")
@@ -370,7 +371,7 @@ server = function(input, output, session) {
       geom_point(data = shared_baselines(), size = 3) +
       scale_x_continuous(breaks = seq_along(shared_pool())) +
       scale_y_continuous(labels = scales::percent) +
-      scale_color_viridis_d(end = 0.65) +
+      scale_color_manual(values = menu_colours) +
       labs(x = "Number of dishes", y = "Diners reached (%)", color = NULL, linetype = NULL) +
       theme_minimal(base_size = 14) +
       theme(legend.position = "bottom")
