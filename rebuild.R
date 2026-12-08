@@ -4,8 +4,11 @@ source("analysis/import_preferences.R", local = import_env)
 
 analysis_scripts = c(
   "ranked_menus.R",
+  "subgroup_menus.R",
   "ratings_by_rank.R",
   "catalog_menus.R",
+  "eda_survey.R",
+  "planner_filters.R",
   "catalog_menu_validation.R",
   "catalog_rating_validation.R",
   "catalog_mf.R"

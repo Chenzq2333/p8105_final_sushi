@@ -6,7 +6,8 @@ required_tables = file.path("results/tables", c(
   "menus.csv", "menu_items.csv", "menu_comparison.csv", "item_popularity.csv",
   "catalog_items.csv", "catalog_menus.csv", "catalog_turnover.csv"
 ))
-if (!all(file.exists(c(required_site, required_tables, "clean_data/catalog_likes.rds")))) {
+required_cache = file.path("clean_data", c("catalog_likes.rds", "planner_filters.rds"))
+if (!all(file.exists(c(required_site, required_tables, required_cache)))) {
   source("rebuild.R")
 }
 
