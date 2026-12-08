@@ -1,9 +1,9 @@
 library(tidyverse)
 
 # Load cleaned data
-rankings = read_csv("clean_data/rankings.csv")
-users = read_csv("clean_data/users.csv")
-items = read_csv("clean_data/items.csv")
+rankings = read_csv("clean_data/rankings.csv", show_col_types = FALSE)
+users = read_csv("clean_data/users.csv", show_col_types = FALSE)
+items = read_csv("clean_data/items.csv", show_col_types = FALSE)
 # Prepare demographic groups
 users = users |>
   mutate(
