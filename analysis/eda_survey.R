@@ -23,18 +23,8 @@ ratings <- read_csv(
   show_col_types = FALSE
 )
 
-rankings <- read_csv(
-  "clean_data/rankings.csv",
-  show_col_types = FALSE
-)
-
 items <- read_csv(
   "clean_data/items.csv",
-  show_col_types = FALSE
-)
-
-users <- read_csv(
-  "clean_data/users.csv",
   show_col_types = FALSE
 )
 
@@ -65,6 +55,14 @@ sushi_attributes <- read_tsv(
     price = as.numeric(X8),
     shop_freq = as.numeric(X9)
   )
+
+# The SUSHI codebook lists ingredient groups in order from 0 to 11.
+ingredient_groups <- c(
+  "Blue-skinned fish", "Red-fleshed fish", "White-fleshed fish",
+  "Sauced fish (tare)", "Clams and shellfish", "Squid and octopus",
+  "Shrimp and crab", "Fish roe", "Other seafood", "Egg",
+  "Meat other than fish", "Vegetables"
+)
 
 # 3. Clean sushi names ----------------------------------------
 
@@ -173,12 +171,7 @@ eda_item_features <- items |>
       TRUE ~ NA_character_
     ),
     
-    # The exact ingredient-name mapping is not yet verified.
-    # Keep the original 0-11 codes and use transparent labels.
-    minor_label = paste(
-      "Minor category",
-      minor
-    )
+    minor_label = ingredient_groups[minor + 1L]
   ) |>
   select(
     item_id,
@@ -221,16 +214,6 @@ eda_major_summary <- eda_item_features |>
   ) |>
   arrange(major_label)
 
-# Check the summary
-print(eda_major_summary)
-
-# Save the summary table
-write_csv(
-  eda_major_summary,
-  "results/tables/eda_major_summary.csv"
-)
-
-
 # 8. Minor-category summary -----------------------------------
 
 eda_minor_summary <- eda_item_features |>
@@ -246,32 +229,7 @@ eda_minor_summary <- eda_item_features |>
   ) |>
   arrange(minor)
 
-# 9. Save output tables ----------------------------------------
-
-write_csv(
-  eda_rating_dist,
-  file.path(results_dir, "eda_rating_dist.csv")
-)
-
-write_csv(
-  eda_item_features,
-  file.path(results_dir, "eda_item_features.csv")
-)
-
-write_csv(
-  eda_major_summary,
-  file.path(results_dir, "eda_major_summary.csv")
-)
-
-write_csv(
-  eda_minor_summary,
-  file.path(results_dir, "eda_minor_summary.csv")
-)
-
-
-
-
-# 10. Quality checks -----------------------------------------------
+# 9. Quality checks -----------------------------------------------
 
 expected_rating_counts <- c(
   3998,
@@ -298,6 +256,7 @@ stopifnot(
   abs(pooled_like_share - 0.60212) < 1e-8,
   
   nrow(eda_item_features) == 100,
+  !anyNA(eda_item_features),
   
   all(eda_item_features$n_ratings > 0),
   
@@ -307,36 +266,24 @@ stopifnot(
   )
 )
 
-message("All EDA quality checks passed.")
+# 10. Save output tables ----------------------------------------
 
-
-
-
-# 11. Print a short completion message -------------------------
-
-message("EDA tables successfully generated.")
-
-message(
-  "Pooled positive-rating share: ",
-  scales::percent(pooled_like_share, accuracy = 0.01)
+write_csv(
+  eda_rating_dist,
+  file.path(results_dir, "eda_rating_dist.csv")
 )
 
-message(
-  "Mean item-level like share: ",
-  scales::percent(
-    mean(eda_item_features$like_share),
-    accuracy = 0.01
-  )
+write_csv(
+  eda_item_features,
+  file.path(results_dir, "eda_item_features.csv")
 )
 
-message(
-  "Correlation between shop_freq and n_ratings: ",
-  round(
-    cor(
-      eda_item_features$shop_freq,
-      eda_item_features$n_ratings
-    ),
-    4
-  )
+write_csv(
+  eda_major_summary,
+  file.path(results_dir, "eda_major_summary.csv")
 )
 
+write_csv(
+  eda_minor_summary,
+  file.path(results_dir, "eda_minor_summary.csv")
+)

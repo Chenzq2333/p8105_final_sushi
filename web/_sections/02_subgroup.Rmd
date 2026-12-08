@@ -1,27 +1,15 @@
 ```{r sub-setup, include=FALSE}
 if (!exists("read_result")) {
   library(tidyverse)
-
-  theme_set(theme_minimal())
-
-  table_paths = c(
-    "../results/tables",
-    "../../results/tables",
-    "results/tables"
-  )
-
-  table_dir = table_paths[dir.exists(table_paths)][1]
-
-  read_result = function(file) {
-    read_csv(
-      file.path(table_dir, file),
-      show_col_types = FALSE
-    )
+  theme_set(theme_minimal(base_size = 12))
+  paths <- c("results/tables", "../results/tables", "../../results/tables")
+  table_dir <- normalizePath(paths[dir.exists(paths)][1], mustWork = TRUE)
+  read_result <- function(file) {
+    readr::read_csv(file.path(table_dir, file), show_col_types = FALSE)
   }
-
-  number = function(x) scales::comma(x)
-  pct = function(x) scales::percent(x, accuracy = 0.1)
-  rating_points = function(x) sprintf("%.2f", x)
+  number <- scales::label_comma(accuracy = 1)
+  pct <- scales::label_percent(accuracy = 0.1)
+  rating_points <- scales::label_number(accuracy = 0.001)
 }
 
 sub_dish_tests = read_result("subgroup_dish_tests.csv")
@@ -71,6 +59,7 @@ sub_dish_tests |>
     position = position_dodge(width = 0.8),
     width = 0.7
   ) +
+  guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
   facet_wrap(
     ~ panel,
     ncol = 1,
@@ -97,7 +86,6 @@ sub_dish_tests |>
     y = NULL,
     fill = "Subgroup"
   ) +
-  theme_minimal() +
   theme(legend.position = "bottom")
 ```
 
@@ -212,7 +200,6 @@ ggplot() +
     color = NULL,
     shape = NULL
   ) +
-  theme_minimal() +
   theme(legend.position = "bottom")
 ```
 
@@ -303,7 +290,6 @@ read_result("subgroup_sensitivity.csv") |>
     y = "Test coverage",
     color = NULL
   ) +
-  theme_minimal() +
   theme(legend.position = "bottom")
 ```
 
@@ -451,11 +437,10 @@ sub_pareto |>
   ) +
   labs(
     title = "Price and Coverage of Three-Dish Menus",
-    subtitle = "Blue points: Pareto-optimal menus; dashed line: budget limit",
+    subtitle = "Dark points mark the frontier. The dashed line marks the budget.",
     x = "Total normalized price index",
     y = "Coverage"
-  ) +
-  theme_minimal()
+  )
 ```
 
 The Pareto frontier identifies menus for which coverage
