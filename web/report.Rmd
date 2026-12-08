@@ -14,6 +14,8 @@ output:
 ```{r setup, include=FALSE}
 library(tidyverse)
 library(scales)
+here::i_am("web/report.Rmd")
+set.seed(8105)
 knitr::opts_chunk$set(
   echo = TRUE, message = FALSE, warning = FALSE,
   fig.width = 6.5, fig.height = 3.8, out.width = "100%"
@@ -28,6 +30,19 @@ intro_file = "_sections/00_intro.Rmd"
 discussion_file = "_sections/04_discussion.Rmd"
 has_intro = file.exists(intro_file)
 has_discussion = file.exists(discussion_file)
+# The EDA chapter spans two course topics. Keep its code and prose in source order.
+eda = readLines("_sections/01_eda.Rmd", warn = FALSE, encoding = "UTF-8")
+eda_start = match("## Exploratory Analysis", eda)
+stopifnot(!is.na(eda_start))
+eda_data = head(eda, eda_start - 1L)
+eda_data = eda_data[eda_data != "## Data"]
+eda_results = tail(eda, length(eda) - eda_start)
+
+# The modeling chapter carries its own document metadata and byline.
+mf = readLines("_sections/03_mf.Rmd", warn = FALSE, encoding = "UTF-8")
+if (startsWith(mf[1], "title:")) mf = c("---", mf)
+mf = xfun::yaml_body(mf)
+
 number = scales::label_comma(accuracy = 1)
 pct = scales::label_percent(accuracy = .1)
 rating_points = scales::label_number(accuracy = .001)
@@ -63,19 +78,15 @@ test_order = filter(test_orders, size == 3)
 ```{asis report-intro-text, echo=!has_intro}
 ## 1. Motivation
 
-Suppose our class can share three sushi dishes. Tuna and fatty tuna each have many fans, but some of the same diners would order both. Could a less popular dish give more people at the table a favorite? We used preferences from 5,000 survey respondents in Japan to compare orders of the same size.
+If the table can share only three dishes, a vote for the most popular ones might give some people several favorites and leave others with none. We asked how many more diners could get a dish they like if we chose the dishes together, and how that advantage changes as the order grows.
 
 ## 2. Related Work
 
-Kamishima studied how to recommend a dish from a diner's ranking. Kamishima and Akaho later tested how much rankings could tell a model about individual preferences. Their work suggested that a diner's order of ten familiar dishes might help us predict how they would rate another dish. [Kamishima (2003)](https://www.kamishima.net/archive/2003-p-kdd.pdf) · [Kamishima and Akaho (2010)](https://www.kamishima.net/archive/2010-p-recsys-print.pdf)
+Kamishima and Akaho used sushi rankings and scores to predict how an individual diner would order a list of dishes by preference. A shared order poses a different question. Even when we know each dish's popularity, we still need to know whether its fans already have a favorite on the table. [Kamishima and Akaho (2010)](https://www.kamishima.net/archive/2010-p-recsys-print.pdf){target="_blank" rel="noopener"}
 
-Lu and Boutilier studied how to select a limited set of options when different people would choose different favorites. We use that idea to score a shared menu. Each diner contributes one to its coverage if the menu contains at least one dish they like. [Lu and Boutilier (2011)](https://ijcai.org/proceedings/2011/57)
+## 3. Initial Questions & Evolution
 
-## 3. Initial Questions
-
-How much does choosing dishes together improve coverage over ordering the most popular dishes? We began with ten dishes everyone ranked. Once we could count exactly who gained or lost a favorite, we asked whether diners in different regions or age groups would benefit from their own menus.
-
-Expanding to 100 dishes changed what we could measure. Each diner scored only ten, so we tested regression and matrix factorization on ratings we could hide and then check. A model could predict individual scores reasonably well and still miss how many people would enjoy *at least one* dish. That led us to compare two ways of estimating menu coverage and to show recorded likes separately in the planners.
+We started with ten dishes that everyone ranked, so we could count exactly how many diners each menu reached. Then we tried the same ordering decision with a larger catalog, where each diner had rated only some of the dishes.
 ```
 
 ```{r report-intro, child=if (has_intro) intro_file}
@@ -87,9 +98,14 @@ We downloaded the corrected 2016 release of Kamishima's SUSHI Preference Data Se
 
 The codebook identifies respondents by their row in each preference file. We attached the corresponding respondent ID, matched dish codes across sets by their Japanese names, and reshaped each file to one row per diner and dish. We removed −1, the code for an unrated dish, and kept zero, the lowest recorded score. That left 50,000 rankings and `r number(sum(item_ratings$n_ratings))` ratings. Depending on the dish, as few as `r min(item_ratings$n_ratings)` or as many as `r number(max(item_ratings$n_ratings))` diners supplied a rating.
 
+```{r report-eda-data, echo=FALSE, results='asis'}
+cat(knitr::knit_child(text = eda_data, quiet = TRUE), sep = "\n")
+```
+
 ## 5. Exploratory Analysis
 
-```{r report-eda, child="_sections/01_eda.Rmd"}
+```{r report-eda, echo=FALSE, results='asis'}
+cat(knitr::knit_child(text = eda_results, quiet = TRUE), sep = "\n")
 ```
 
 ### Which dishes reach different diners?
@@ -198,7 +214,14 @@ read_result("catalog_masks.csv") |>
 
 </details>
 
-```{r mf-section, child="_sections/03_mf.Rmd"}
+```{r mf-section, echo=FALSE, results='asis'}
+mf_body = mf$body
+heading = grep("^### ", mf_body)[1]
+if (!is.null(mf$yaml$author) && !is.na(heading)) {
+  byline = paste(c(mf$yaml$author, mf$yaml$date), collapse = " · ")
+  mf_body = append(mf_body, c("", paste0("*", byline, "*"), ""), after = heading)
+}
+cat(knitr::knit_child(text = mf_body, quiet = TRUE), sep = "\n")
 ```
 
 ### How much of a 100-dish menu's reach can we verify?
@@ -244,9 +267,9 @@ The calibration experiment above used a different basket of rated dishes for eac
 ```{asis report-discussion-text, echo=!has_discussion}
 ## 7. Discussion
 
-With three places on the menu, shrimp, sea eel and fatty tuna gave 937 of 1,000 held-out diners a top-three choice. The popularity menu reached 874. The general menu also performed well across age, gender and region. For a class dinner, we would ask everyone to rank a short list and use those rankings to compare menus for the people who are actually coming. A swap shows how many people gain a favorite and how many lose one. [Try the ten-dish planner](planner.html)
+The three-dish coverage menu gave 63 more of the 1,000 held-out survey diners a top-three option. Our classmates may have different favorites. Asking everyone to rank a common shortlist would let us choose an order using our class's own preferences and see who would gain or lose a favorite in a swap. [Ten-dish planner](planner.html)
 
-With 100 dishes, we know less about any one order. A probability model came close to the observed number of diners reached by three-dish test baskets, yet the ten ratings each person supplied leave considerable uncertainty about a single shared order. The catalog planner lets a host see how many diners actually rated a menu dish highly and how many additional diners the model expects to reach. [Explore the 100-dish planner](catalog.html)
+For the larger catalog, the recommended three-dish order changed when we chose it using only the training diners. Because each test diner rated so few dishes, the recorded scores leave open which menu would reach more of them. The planner shows how many people actually rated a menu dish 3 or 4 alongside the number the model predicts would also like something on the menu. [100-dish planner](catalog.html)
 ```
 
 ```{r report-discussion, child=if (has_discussion) discussion_file}

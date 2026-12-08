@@ -1,27 +1,51 @@
+title: "Final part 3"
+author: "Ruoqi Wang"
+date: "2026-12-07"
+output: html_document
+---
+
+
+
 ```{r mf-setup, include=FALSE}
-if (!exists("read_result")) {
-  library(tidyverse)
-  theme_set(theme_minimal(base_size = 12))
-  paths <- c("results/tables", "../results/tables", "../../results/tables")
-  table_dir <- normalizePath(paths[dir.exists(paths)][1], mustWork = TRUE)
-  read_result <- function(file) {
-    readr::read_csv(file.path(table_dir, file), show_col_types = FALSE)
-  }
-  number <- scales::label_comma(accuracy = 1)
-  pct <- scales::label_percent(accuracy = 0.1)
-  rating_points <- scales::label_number(accuracy = 0.001)
+library(tidyverse)
+
+theme_set(theme_minimal(base_size = 12))
+
+# Locate the results directory
+table_dir = here::here("results", "tables")
+
+# Read result tables
+read_result = function(filename) {
+  read_csv(
+    file.path(table_dir, filename),
+    show_col_types = FALSE
+  )
+}
+
+number = function(x) {
+  format(x, big.mark = ",", scientific = FALSE)
+}
+
+pct = function(x) {
+  scales::percent(x, accuracy = 0.1)
+}
+
+rating_points = function(x) {
+  sprintf("%.3f", x)
 }
 ```
 
-### Predicting held-out catalog scores
 
-Diners who rated tuna highly sometimes disagreed about other dishes. Could a few scores reveal a preference that carried across the catalog? We fitted a matrix factorization (MF) model to scores from 3,500 training diners. Each prediction combines the overall mean, a diner effect, a dish effect and the agreement between the diner's and the dish's latent factors. We estimated dish factors from the training data by alternating least squares (ALS).
+### Rating Prediction and Matrix Factorization
+Predicting individual sushi preferences is challenging because each respondent rated only 10 of the 100 sushi items in Set B. To evaluate predictive performance under sparse-rating conditions, we divided the 5,000 respondents into training (3,500), validation (500), and test (1,000) sets. For each validation and test respondent, five ratings were treated as visible, while the remaining five were held out for evaluation.
+We compared five rating prediction models: a dish-mean baseline, a Set B-only rating model, a personalized rating model incorporating Set A rankings, a biased matrix factorization model, and a hybrid model combining personalized and matrix factorization predictions.
+The biased matrix factorization model represents each rating as the sum of a global mean, respondent and item biases, and the inner product of respondent and item latent factors. We implemented alternating least squares (ALS) in R with separate regularization penalties for biases and latent factors to reduce overfitting under sparse-rating conditions.
+For new respondents, the learned item parameters were held fixed, and respondent-specific parameters were estimated using only the five visible ratings. All predicted ratings were restricted to the original rating scale of 0–4.
 
-For each of 500 validation diners and 1,000 test diners, we revealed five ratings and held out the other five. We kept the trained dish factors fixed and used only the five visible scores to estimate each new diner's effect and factors. We restricted predicted scores to the survey's 0–4 scale.
+#### Hyperparameter Tuning
+We evaluated 27 combinations of latent dimensions and regularization penalties. The optimal configuration was selected by minimizing validation RMSE for the 90 dishes outside Set A.
+The selected model used eight latent factors, a bias penalty of 2, and a latent factor penalty of 20. This configuration achieved a validation RMSE of approximately 1.10 for dishes outside Set A. Separate regularization allowed the model to control the complexity of latent preferences while retaining respondent-specific rating tendencies.
 
-#### Choosing the number of factors
-
-We tried 27 combinations of factor dimension, bias penalty and factor penalty. Each diner had only five visible scores, so we allowed the factor penalty to shrink the taste estimates more strongly than the overall diner effect. On the 90 dishes outside the ranked set, the lowest validation root mean squared error (RMSE) was 1.096, with eight factors, a bias penalty of 2 and a factor penalty of 20.
 
 ```{r mf-tuning-plot, fig.width=7, fig.height=4, fig.alt="Validation RMSE across latent dimensions and regularization penalties."}
 read_result("catalog_mf_tuning.csv") |>
@@ -41,7 +65,7 @@ read_result("catalog_mf_tuning.csv") |>
   geom_point(size = 2.5) +
   facet_wrap(
     ~ lam_b,
-    labeller = labeller(lam_b = function(x) paste("Bias penalty", x))
+    labeller = label_both
   ) +
   scale_color_manual(
     values = c(
@@ -66,36 +90,49 @@ read_result("catalog_mf_tuning.csv") |>
   )
 ```
 
-#### Comparing predictions on the test set
+#### Model Performance Comparison
+The personalized rating model and the hybrid model achieved the lowest test RMSE of approximately 1.03 across all dishes. For dishes outside Set A, both models achieved an RMSE of approximately 1.10, compared with 1.11 for biased ALS, 1.12 for the Set B-only model, and 1.20 for the dish-mean baseline.
+Although matrix factorization improved prediction accuracy relative to the dish-mean baseline, combining latent factors with the personalized rating model provided little additional improvement. The estimated coefficient of the matrix factorization prediction in the hybrid model was only 0.0038, suggesting that it contributed limited additional predictive information.
+Given its comparable predictive performance and simpler structure, we retained the personalized rating model as the primary rating prediction approach.
 
-We compared MF with three baselines. The first predicts each dish's average score. The second also uses the diner's visible catalog ratings, and the third adds their rankings of the shared dishes (the personalized model). A fifth model combines the personalized and MF predictions, with weights fitted on the validation diners. Its MF coefficient was 0.0038.
 
-On the 3,716 hidden ratings for dishes outside Set A, the Set B-only model had an RMSE of 1.119, MF had 1.111 and the personalized model had 1.102. The hybrid also had an RMSE of 1.102. We kept the personalized model for the catalog planner.
 
-RMSE and mean absolute error (MAE) are in rating points. For the other three metrics, we treat a predicted score of at least 3 as a predicted like. Sensitivity is the fraction of observed likes the model identifies. Specificity is the fraction of observed scores below 3 it identifies.
-
-```{r mf-benchmark-table}
+```{r mf-performance-table}
 read_result("catalog_mf_comparison.csv") |>
   filter(split == "Test") |>
-  mutate(subset = factor(subset, levels = c("All dishes", "Shared dishes", "Outside Set A"))) |>
-  arrange(subset, rmse) |>
-  transmute(
-    `Dish group` = subset, Model = model, RMSE = rating_points(rmse),
-    MAE = rating_points(mae), Accuracy = pct(accuracy),
-    Sensitivity = pct(sensitivity), Specificity = pct(specificity)
+  select(subset, model, rmse) |>
+  pivot_wider(
+    names_from = subset,
+    values_from = rmse
   ) |>
-  knitr::kable(caption = "Five models on 5,000 hidden ratings, including 1,284 for the ten ranked dishes and 3,716 for the other 90.")
+  select(
+    model,
+    `All dishes`,
+    `Shared dishes`,
+    `Outside Set A`
+  ) |>
+  arrange(`Outside Set A`) |>
+  knitr::kable(
+    digits = 3,
+    col.names = c(
+      "Model",
+      "All dishes",
+      "Shared dishes",
+      "Outside Set A"
+    ),
+    caption = "Test RMSE comparison across five rating prediction models."
+  )
 ```
 
-#### Estimating how many diners a basket reaches
 
-A predicted score just below 3 counts as zero when we threshold scores. This matters when a dish divides opinion. In the full catalog, 11 dishes received zero predicted likes **among diners who had never rated them**. For example, 28 of the 77 diners who actually rated oysters liked them (36.4%). We fitted a logistic regression to the same training data and predictors as the personalized model, this time estimating the probability of a score of 3 or 4. On the six hidden oyster ratings, the mean predicted probability was 32.7% and two diners liked oysters. For sea cucumber it was 4.6% across 12 hidden ratings, with two observed likes.
+#### Logistic Basket Coverage Calibration
+Converting predicted ratings into binary preferences using a hard threshold substantially underestimated basket coverage. This approach was particularly problematic for less popular dishes, as predicted ratings tended to shrink toward average preferences.
+To address this limitation, we fitted a logistic regression model to estimate the probability that a respondent would like a particular sushi item. These probabilities were then used to estimate expected basket coverage.
+For a basket of three dishes, the observed coverage was 915 out of 1,000 test respondents. The hard-threshold approach estimated coverage of only 676 respondents, whereas the logistic approach estimated approximately 917 respondents. Similar improvements were observed across basket sizes from one to five.
+The probabilistic approach produced coverage estimates substantially closer to the observed values and avoided assigning zero predicted preference probabilities to the identified less popular dishes.
 
-Each test diner received a basket drawn from their own hidden dishes. To estimate the chance that they liked at least one dish, we multiplied the estimated probabilities of disliking each dish and subtracted the product from one. This calculation assumes independent likes within a basket given the model predictors. Summing across diners gives the expected number covered.
 
-For baskets of one, two and three dishes, we observed **609, 828 and 915** diners with at least one like. Thresholding scores predicted **343, 558 and 676**. The logistic estimates were **600, 829 and 917**. These are checks against held-out ratings for the sampled baskets; a particular shared menu can have a different mix of tastes.
-
-```{r mf-basket-calibration, fig.width=7, fig.height=4.5, fig.alt="For baskets of one through five dishes, logistic estimates track the observed share of diners with a like. Thresholding predicted scores gives lower coverage at every size."}
+```{r mf-calibration-plot, fig.width=7, fig.height=4.5}
 read_result("catalog_baskets_calibrated.csv") |>
   mutate(
     across(
@@ -144,8 +181,8 @@ read_result("catalog_baskets_calibrated.csv") |>
     limits = c(0, 1)
   ) +
   labs(
-    title = "Observed and estimated basket coverage",
-    subtitle = "One basket per test diner at each size",
+    title = "Basket Coverage Calibration",
+    subtitle = "Observed and estimated coverage among test respondents",
     x = "Number of sushi items",
     y = "Respondent coverage",
     color = NULL,
@@ -158,9 +195,11 @@ read_result("catalog_baskets_calibrated.csv") |>
   )
 ```
 
-#### How precisely can we compare the models?
+#### Uncertainty in Model Performance
+To assess whether the observed differences in predictive performance were statistically meaningful, we conducted a paired respondent-level bootstrap with 2,000 repetitions using test ratings outside Set A.
+The RMSE difference between the personalized rating model and biased ALS was −0.00869 (95% CI: −0.0185 to 0.00166). The difference between biased ALS and the Set B-only model was −0.00858 (95% CI: −0.0176 to 0.000285).
+Both confidence intervals included zero, indicating that neither improvement was statistically significant at the 5% level. These findings suggest that the additional complexity of matrix factorization does not necessarily translate into substantial predictive gains under sparse-rating conditions.
 
-We resampled the 1,000 test diners 2,000 times, keeping each person's ratings together and comparing both models on the same draw. On the 90 unranked dishes, MF lowered RMSE by 0.009 points relative to the Set B-only model. The personalized model lowered it by another 0.009 points relative to MF. Both intervals span zero, so the held-out data leave the ordering uncertain.
 
 ```{r mf-bootstrap-table}
 read_result("catalog_mf_intervals.csv") |>
@@ -176,18 +215,25 @@ read_result("catalog_mf_intervals.csv") |>
   )
 ```
 
-#### Does an individual taste for richer dishes help?
+#### Personal Flavor Preferences
+We further investigated whether incorporating individual preferences for rich versus light sushi could improve rating predictions, particularly for less popular dishes outside Set A. A respondent-specific flavor preference score was constructed using available ratings and interacted with item richness.
+The estimated interaction coefficient was positive (0.0654), suggesting that respondents who preferred richer sushi tended to give relatively higher ratings to richer items. However, conventional regression significance should be interpreted cautiously because multiple ratings were obtained from each respondent.
+Adding flavor preference features did not meaningfully reduce test RMSE. For cold dishes outside Set A, sensitivity increased from 1.85% to 5.56%, while specificity remained at 100%. Despite this modest improvement, sensitivity remained low, and the extended model did not demonstrate a clear overall predictive advantage.
+We therefore retained the original personalized rating model for its simplicity and comparable predictive performance.
 
-We calculated the difference between each diner's average visible scores for rich and light dishes, then added an interaction between this difference and the dish's richness to the personalized model. The fitted interaction coefficient was positive (0.0654).
-
-Among the 166 hidden scores for the 11 dishes with zero predicted-only likes, sensitivity rose from 1.9% to 5.6% and RMSE rose from 1.148 to 1.152. The flavor term identified a few more likes, with little change in how closely the model predicted the scores themselves.
 
 ```{r mf-flavor-table}
 read_result("catalog_mf_flavor.csv") |>
   filter(split == "Test") |>
-  transmute(subset, model, rmse = rating_points(rmse), mae = rating_points(mae),
-            accuracy = pct(accuracy), sensitivity = pct(sensitivity),
-            specificity = pct(specificity)) |>
+  select(
+    subset,
+    model,
+    rmse,
+    mae,
+    accuracy,
+    sensitivity,
+    specificity
+  ) |>
   knitr::kable(
     digits = 3,
     col.names = c(
@@ -202,3 +248,9 @@ read_result("catalog_mf_flavor.csv") |>
     caption = "Test performance with and without personal flavor features."
   )
 ```
+
+#### Discussion and Limitations
+Our results highlight the distinction between accurate individual rating prediction and accurate group-level menu coverage estimation. While matrix factorization captured latent preference patterns, its improvement over simpler rating models was limited. Incorporating Set A rankings provided useful predictive information, particularly for dishes shared between the two datasets.
+Logistic probability estimation substantially improved basket coverage estimates for the evaluated baskets compared with hard-threshold classification. This finding supports the use of probabilistic preference estimates when evaluating menus designed to satisfy diverse groups of diners.
+Several limitations should be acknowledged. First, each respondent rated only 10 of the 100 available sushi items, making individual preferences difficult to estimate reliably. Second, less popular dishes had relatively few observed ratings, resulting in greater uncertainty in their predicted preferences. Third, probabilistic basket coverage estimates depend on assumptions about dependence between preferences for different dishes. Finally, the original survey population may not fully represent the preferences of our current classmates.
+Overall, the personalized rating model provides a practical balance between predictive performance, interpretability, and model complexity, while logistic probability estimation offers a promising approach to improving group-level coverage estimation.

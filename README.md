@@ -2,7 +2,7 @@
 
 If a table can share three dishes, how many diners get one of their favorites? We compared a menu chosen for joint coverage with a menu chosen by individual dish popularity. Among 1,000 held-out diners, shrimp, sea eel and fatty tuna gave 937 people a top-three choice. The three most popular dishes reached 874.
 
-[Project home](docs/index.html) · [Full report](docs/report.html) · [Ten-dish planner](docs/planner.html) · [100-dish planner](docs/catalog.html) · [Live planner](docs/live.html) · [Proposal](proposal.md)
+[Project home](https://chenzq2333.github.io/p8105_final_sushi/) · [Full report](https://chenzq2333.github.io/p8105_final_sushi/report.html) · [Ten-dish planner](https://chenzq2333.github.io/p8105_final_sushi/planner.html) · [100-dish planner](https://chenzq2333.github.io/p8105_final_sushi/catalog.html) · [Live planner](https://chenzq2333.github.io/p8105_final_sushi/live.html) · [Proposal](proposal.md)
 
 ## Explore the menus
 
@@ -13,7 +13,7 @@ Open `docs/index.html` in a browser, keeping the rest of the `docs/` directory a
 Open `p8105_final_sushi.Rproj` in RStudio. Run the following commands from the project root. The build uses R, Pandoc (included with RStudio) and the corrected 2016 SUSHI survey archive. The first run downloads the archive from the data author.
 
 ```r
-install.packages(c("tidyverse", "modelr", "scales", "shiny", "bslib",
+install.packages(c("tidyverse", "modelr", "scales", "here", "shiny", "bslib",
                    "knitr", "rmarkdown", "jsonlite", "htmltools", "yaml"))
 source("rebuild.R")
 ```
