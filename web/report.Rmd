@@ -221,7 +221,15 @@ if (!is.null(mf$yaml$author) && !is.na(heading)) {
   byline = paste(c(mf$yaml$author, mf$yaml$date), collapse = " · ")
   mf_body = append(mf_body, c("", paste0("*", byline, "*"), ""), after = heading)
 }
-cat(knitr::knit_child(text = mf_body, quiet = TRUE), sep = "\n")
+calibration_heading = match("#### Logistic Basket Coverage Calibration", mf_body)
+stopifnot(!is.na(calibration_heading))
+cat(knitr::knit_child(text = head(mf_body, calibration_heading), quiet = TRUE), sep = "\n")
+```
+
+For each test diner, we drew three dishes at random from the five whose ratings we had withheld from the model. The dishes could differ from person to person. With all three scores in hand, we could count exactly how many diners gave at least one dish a 3 or 4. In the [shared-menu comparison](#shared-menu-test), we checked each fixed three-dish menu against the same diners' ratings. Many had never been asked to rate all three dishes on a given menu, so the survey gives a range for how many diners that menu reached.
+
+```{r mf-section-from-calibration, echo=FALSE, results='asis'}
+cat(knitr::knit_child(text = tail(mf_body, -calibration_heading), quiet = TRUE), sep = "\n")
 ```
 
 ### How much of a 100-dish menu's reach can we verify?
@@ -246,6 +254,8 @@ At sizes four through seven, changing several dishes together might improve reac
 
 </details>
 
+#### Which shared menu reached more test diners? {#shared-menu-test}
+
 We selected the menus again using the 3,500 training diners. Their three-dish coverage menu was **`r test_order$recommended`**. We then checked the ten recorded ratings from each of the 1,000 test diners. Of these, `r test_order$recommended_lower_n` test diners had a recorded like on the coverage menu and `r test_order$popular_lower_n` had one on the popularity menu. Other test diners might have liked an unrated dish on either menu. Allowing for those missing scores and the dishes the two menus share, the coverage menu could reach **`r abs(test_order$difference_lower_n)` fewer to `r test_order$difference_upper_n` more** test diners. Either menu could reach more people.
 
 <details>
@@ -261,8 +271,6 @@ test_orders |>
 ```
 
 </details>
-
-The calibration experiment above used a different basket of rated dishes for each test diner. It tells us how well we can estimate coverage when everyone has a known outcome. For a single menu shared by the whole table, each person's unobserved ratings still leave a range of possible outcomes.
 
 ```{asis report-discussion-text, echo=!has_discussion}
 ## 7. Discussion
