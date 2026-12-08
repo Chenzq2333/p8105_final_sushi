@@ -2034,6 +2034,14 @@ models.</caption>
 </div>
 <div id="logistic-basket-coverage-calibration" class="section level4">
 <h4>Logistic Basket Coverage Calibration</h4>
+<p>For each test diner, we drew three dishes at random from the five
+whose ratings we had withheld from the model. The dishes could differ
+from person to person. With all three scores in hand, we could count
+exactly how many diners gave at least one dish a 3 or 4. In the <a
+href="#shared-menu-test">shared-menu comparison</a>, we checked each
+fixed three-dish menu against the same diners’ ratings. Many had never
+been asked to rate all three dishes on a given menu, so the survey gives
+a range for how many diners that menu reached.</p>
 <p>Converting predicted ratings into binary preferences using a hard
 threshold substantially underestimated basket coverage. This approach
 was particularly problematic for less popular dishes, as predicted
@@ -2391,6 +2399,8 @@ completed ratings can only be reached by menus that include it. Counting
 the diners lost by omitting such dishes narrowed the search enough to
 check every remaining contender.</p>
 </details>
+<div id="shared-menu-test" class="section level4">
+<h4>Which shared menu reached more test diners?</h4>
 <p>We selected the menus again using the 3,500 training diners. Their
 three-dish coverage menu was <strong>Shrimp, Egg, Mildly Fatty
 Tuna</strong>. We then checked the ten recorded ratings from each of the
@@ -2486,11 +2496,7 @@ difference must be zero.</p>
 </tbody>
 </table>
 </details>
-<p>The calibration experiment above used a different basket of rated
-dishes for each test diner. It tells us how well we can estimate
-coverage when everyone has a known outcome. For a single menu shared by
-the whole table, each person’s unobserved ratings still leave a range of
-possible outcomes.</p>
+</div>
 </div>
 </div>
 <div id="discussion" class="section level2">
