@@ -30,6 +30,10 @@
        code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
        pre:not([class]) { background-color: white }</style>
 <script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
 
 <style type="text/css">
   code{white-space: pre-wrap;}
@@ -38,9 +42,18 @@
   div.column{display: inline-block; vertical-align: top; width: 50%;}
   div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
   ul.task-list{list-style: none;}
-      .display.math{display: block; text-align: center; margin: 0.5rem auto;}
-  </style>
+    </style>
 
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
 
 
 
@@ -250,7 +263,11 @@ $(document).ready(function () {
       </ul>
       <ul class="nav navbar-nav navbar-right">
         <li>
-  <a href="https://github.com/Chenzq2333/p8105_final_sushi">GitHub</a>
+  <a href="https://github.com/Chenzq2333/p8105_final_sushi">
+    <span class="fa fa-github fa-lg"></span>
+     
+    GitHub
+  </a>
 </li>
       </ul>
     </div><!--/.nav-collapse -->
@@ -276,21 +293,37 @@ if (location.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].include
   }).catch(() => {});
 }
 </script>
-<p>The live planner lets you make consecutive swaps in the 100-dish
-catalog or add and remove dishes from the ten-dish menu.</p>
+<p>Choose a menu size, exclude ingredient groups and compare the two
+starting orders. Each swap updates the number of diners reached and the
+total price index. The ten-dish planner counts recorded top-three
+choices. The 100-dish planner displays recorded likes and additional
+model predictions separately.</p>
+<p>
+Explore the 
+<a href="planner.html">ten-dish menu</a>
+ or the 
+<a href="catalog.html">100-dish catalog</a>
+ in your browser. For ingredient filters and consecutive swaps, launch the live planner in RStudio.
+</p>
+<details>
+<summary>
+Run the live planner in RStudio
+</summary>
 <ol style="list-style-type: decimal">
 <li><p>Download the <a
 href="https://github.com/Chenzq2333/p8105_final_sushi">project from
 GitHub</a> and open <code>p8105_final_sushi.Rproj</code> in
 RStudio.</p></li>
-<li><p>Install the packages listed in the project’s
-<code>README.md</code>.</p></li>
+<li><p>Install the packages listed in the <a
+href="https://github.com/Chenzq2333/p8105_final_sushi#reproduce-the-report-and-website">project
+README</a>.</p></li>
 <li><p>Run the launcher in the R console from the project folder. It
 downloads the survey and builds the local data if needed.</p>
 <pre class="r"><code>source(&quot;run_project.R&quot;)</code></pre></li>
 <li><p>Choose <strong>Live planner</strong> on the page that opens. Keep
 R running while you edit your menu.</p></li>
 </ol>
+</details>
 
 
 
@@ -327,6 +360,15 @@ $(document).ready(function () {
 <!-- code folding -->
 
 
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
 
 </body>
 </html>
