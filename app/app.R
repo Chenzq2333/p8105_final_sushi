@@ -86,6 +86,22 @@ compare_columns = function(menus) {
     pivot_wider(names_from = Menu, values_from = value)
 }
 
+menu_reach_plot = function(curves, order, sizes, y_title, y_labels, y_max) {
+  ggplot(curves, aes(size, reach)) +
+    geom_line(aes(color = Menu, linetype = Menu), linewidth = 1) +
+    geom_point(aes(color = Menu), size = 1.4, show.legend = FALSE) +
+    geom_point(data = order, aes(shape = "Your order"), size = 4, stroke = 1.3,
+               colour = "#242d34", fill = "white") +
+    scale_x_continuous(breaks = sizes) +
+    scale_y_continuous(labels = y_labels, limits = c(0, y_max)) +
+    scale_color_manual(values = menu_colours) +
+    scale_shape_manual(limits = "Your order", values = c("Your order" = 23)) +
+    labs(x = "Number of dishes", y = y_title, color = NULL, linetype = NULL, shape = NULL) +
+    theme_minimal(base_size = 13) +
+    theme(legend.position = "bottom", legend.box = "vertical",
+          legend.spacing.y = grid::unit(0, "pt"), legend.margin = margin(0, 0, 0, 0))
+}
+
 catalog_planner = tagList(
   p("Each of the 5,000 survey diners rated ten of the 100 dishes.
     A rating of 3 or 4 out of 4 counts as a like."),
@@ -97,26 +113,30 @@ catalog_planner = tagList(
       radioButtons("catalog_strategy", "Start with", choices = catalog_strategies),
       h3("Swap a dish"),
       selectInput("catalog_out", "Take out", choices = NULL),
+      checkboxInput("catalog_rank", "Rank replacements by estimated reach", value = FALSE),
       selectInput("catalog_in", "Put in (type to search)", choices = NULL),
-      actionButton("catalog_apply", "Apply swap", class = "btn-primary"),
-      actionButton("catalog_undo", "Undo last swap", disabled = TRUE),
-      actionButton("catalog_reset", "Restore starting menu", disabled = TRUE)
+      div(class = "swap-preview", role = "status", `aria-atomic` = "true",
+          uiOutput("catalog_preview")),
+      div(class = "catalog-actions",
+          actionButton("catalog_apply", "Apply swap", class = "btn-primary", disabled = TRUE),
+          actionButton("catalog_undo", "Undo last swap", disabled = TRUE),
+          actionButton("catalog_reset", "Restore starting menu", disabled = TRUE))
     ),
     mainPanel(
-      h3("Two starting menus"),
-      p("The popularity menu takes the dishes with the most estimated likes.
-        The coverage menu looks for a combination that reaches as many different diners as possible."),
-      div(class = "table-responsive", tableOutput("catalog_baselines")),
-      textOutput("catalog_method"),
-      p("The price index adds the survey’s relative price for each dish. Ingredient filters use the survey’s classifications."),
-      p("Recorded counts diners who gave at least one dish on the menu a 3 or 4.
-        Predicted only counts additional diners whose predicted rating for an unrated dish on the menu
-        is at least 3. Estimated reach is the sum of the two groups."),
       h3("Your current order"),
-      div(class = "table-responsive", tableOutput("catalog_current")),
-      div(class = "table-responsive", tableOutput("catalog_changes")),
-      h3("If you apply this swap"),
-      textOutput("catalog_preview"),
+      uiOutput("catalog_current"),
+      p("A recorded like is a rating of 3 or 4 for at least one menu dish.
+        Predicted only counts additional diners whose predicted rating for an unrated menu dish is at least 3."),
+      tags$details(class = "menu-comparison",
+        tags$summary("Compare the two starting menus"),
+        p("The popularity menu takes the dishes with the most estimated likes.
+          The coverage menu looks for a combination that reaches as many different diners as possible."),
+        div(class = "table-responsive", tableOutput("catalog_baselines")),
+        textOutput("catalog_method"),
+        p("The price index adds the survey’s relative price for each dish. Ingredient filters use the survey’s classifications."),
+        h4("Your current order compared with each starting menu"),
+        div(class = "table-responsive", tableOutput("catalog_changes"))
+      ),
       h3("Estimated reach by menu size"),
       plotOutput("catalog_curve", height = "280px")
     )
@@ -131,7 +151,7 @@ shared_planner = tagList(
       h3("Choose a starting menu"),
       checkboxGroupInput("shared_exclude", "Exclude ingredient groups",
                          choices = planner$choices[planner$choices != "raw_meat"]),
-      sliderInput("size", "Number of dishes", min = 1, max = 10, value = 3, step = 1),
+      sliderInput("size", "Starting number of dishes", min = 1, max = 10, value = 3, step = 1),
       radioButtons("shared_strategy", "Start with", choices = shared_strategies),
       h3("Edit your order"),
       p("Add or remove dishes below. Changing the starting size or strategy loads a new order."),
@@ -140,15 +160,15 @@ shared_planner = tagList(
       actionButton("shared_reset", "Restore starting menu")
     ),
     mainPanel(
+      h3("Your current order"),
+      div(`aria-live` = "polite", `aria-atomic` = "true", uiOutput("custom_coverage")),
+      h3("Diners reached by menu size"),
+      plotOutput("coverage", height = "320px"),
       h3("Two starting menus"),
       p("The coverage menu reaches the most diners at this size. When several menus tie, the table shows one.
         The popularity menu takes the dishes that appear most often in diners’ top three."),
       div(class = "table-responsive", tableOutput("comparison")),
-      p("The price index adds the survey’s relative price for each dish."),
-      h3("Diners reached by your menu"),
-      textOutput("custom_coverage"),
-      h3("Diners reached by menu size"),
-      plotOutput("coverage", height = "320px")
+      p("The price index adds the survey’s relative price for each dish.")
     )
   )
 )
@@ -182,6 +202,7 @@ ui = bootstrapPage(
   title = paste("Live planner ·", site_nav$title),
   lang = "en",
   theme = bslib::bs_theme(version = 3, bootswatch = "cerulean"),
+  tags$head(tags$link(rel = "stylesheet", href = "live-planner.css")),
   tags$nav(class = "navbar navbar-default navbar-static-top", `aria-label` = "Project website",
     div(class = "container",
       div(class = "navbar-header",
@@ -230,22 +251,49 @@ server = function(input, output, session) {
 
   observeEvent(current_ids(), {
     ids = current_ids()
-    allowed = as.character(planner$eligible[[catalog_pool()]])
-    available = setdiff(intersect(names(catalog_names), allowed), ids)
     updateSelectInput(session, "catalog_out", choices = setNames(ids, catalog_names[ids]), selected = ids[1])
-    updateSelectInput(session, "catalog_in", choices = setNames(available, catalog_names[available]),
-                      selected = available[1])
     updateActionButton(session, "catalog_undo", disabled = length(history()) == 1)
     updateActionButton(session, "catalog_reset", disabled = identical(ids, starting_ids()))
   })
-  proposed_ids = reactive({
-    remove = req(input$catalog_out)
-    add = req(input$catalog_in)
+  replacement_options = reactive({
     ids = current_ids()
-    req(remove %in% ids, add %in% as.character(planner$eligible[[catalog_pool()]]), !add %in% ids)
+    allowed = as.character(planner$eligible[[catalog_pool()]])
+    available = setdiff(intersect(names(catalog_names), allowed), ids)
+    if (!isTRUE(input$catalog_rank) || !length(available)) {
+      return(setNames(available, catalog_names[available]))
+    }
+    remove = input$catalog_out
+    if (!isTruthy(remove) || !remove %in% ids) return(character())
+
+    # Only diners outside the retained dishes' reach can be added by a replacement.
+    retained = setdiff(ids, remove)
+    covered = rowSums(catalog_likes$liked[, retained, drop = FALSE]) > 0
+    added = colSums(catalog_likes$liked[!covered, available, drop = FALSE])
+    delta = sum(covered) + added - sum(current_reach()$reached)
+    ranked = order(-added, catalog_names[available], method = "radix")
+    labels = sprintf("%s (%+d %s)", catalog_names[available], as.integer(delta),
+                     ifelse(abs(delta) == 1, "diner", "diners"))
+    setNames(available[ranked], labels[ranked])
+  })
+  observeEvent(replacement_options(), {
+    choices = replacement_options()
+    updateSelectInput(session, "catalog_in", choices = choices, selected = unname(head(choices, 1)))
+  }, ignoreNULL = FALSE)
+  proposed_ids = reactive({
+    remove = input$catalog_out
+    add = input$catalog_in
+    ids = current_ids()
+    if (!isTruthy(remove) || !isTruthy(add) || !remove %in% ids ||
+        !add %in% planner$eligible[[catalog_pool()]] || add %in% ids) return(NULL)
     replace(ids, ids == remove, add)
   })
-  observeEvent(input$catalog_apply, history(append(history(), list(proposed_ids()))))
+  observe({
+    updateActionButton(session, "catalog_apply", disabled = is.null(proposed_ids()))
+  })
+  observeEvent(input$catalog_apply, {
+    revised = req(proposed_ids())
+    history(append(history(), list(revised)))
+  })
   observeEvent(input$catalog_undo, {
     if (length(history()) > 1) history(head(history(), -1))
   })
@@ -275,10 +323,26 @@ server = function(input, output, session) {
     }
     paste(pool_n, "dishes meet the ingredient filters.", result)
   })
-  output$catalog_current = renderTable({
-    tibble(Dishes = str_c(catalog_names[current_ids()], collapse = ", "),
-           `Total price index` = price_label(current_ids())) |>
-      bind_cols(reach_counts(current_reach()))
+  output$catalog_current = renderUI({
+    reach = current_reach()
+    counts = c(sum(reach$recorded), sum(reach$reached & !reach$recorded), sum(!reach$reached))
+    total = length(reach$reached)
+    segment_classes = c("reach-recorded", "reach-predicted", "reach-outside")
+    labels = c("Recorded", "Predicted only", "Outside estimated reach")
+    tagList(
+      p(str_c(catalog_names[current_ids()], collapse = ", ")),
+      p(class = "reach-total", strong(count_label(sum(reach$reached))), " of ",
+        count_label(total), " diners reached (estimated)"),
+      div(class = "reach-bar", `aria-hidden` = "true",
+        map2(segment_classes, counts, function(style_class, n) {
+          span(class = style_class, style = sprintf("width: %.4f%%", 100 * n / total))
+        })),
+      div(class = "reach-key", map(seq_along(counts), function(i) {
+        span(tags$i(class = segment_classes[i], `aria-hidden` = "true"),
+             labels[i], strong(count_label(counts[i])))
+      })),
+      p("Total price index ", strong(price_label(current_ids())))
+    )
   })
   output$catalog_changes = renderTable({
     baselines = catalog_baselines()
@@ -287,28 +351,26 @@ server = function(input, output, session) {
       list_rbind()
     tibble(`Compared with` = baselines$Menu) |> bind_cols(changes)
   }, striped = TRUE)
-  output$catalog_preview = renderText({
-    after = catalog_reach(proposed_ids())
-    change = reach_change(current_reach(), after)
+  output$catalog_preview = renderUI({
+    revised = proposed_ids()
+    if (is.null(revised)) return(p("Choose a dish to take out and a replacement to see the estimated change."))
+    before = current_reach()
+    after = catalog_reach(revised)
+    change = reach_change(before, after)
     counts = reach_counts(after)
-    paste0("Replacing ", catalog_names[input$catalog_out], " with ", catalog_names[input$catalog_in],
-           " would give ", change$Gained, if (change$Gained == "1") " diner" else " diners",
-           " at least one dish they like. ", change$Lost, " would lose their last liked dish. ",
-           "The net change is ", change$`Net change`, ". The revised menu would reach an estimated ",
-           counts$`Estimated reach`, " of ", count_label(length(after$reached)), " diners (",
-           counts$Recorded, " recorded, ", counts$`Predicted only`, " predicted only).")
+    tagList(
+      p(strong("Swap preview")),
+      p("Estimated reach ", count_label(sum(before$reached)), " → ", strong(counts$`Estimated reach`)),
+      p("Net ", strong(change$`Net change`), " · ", change$Gained, " gained · ", change$Lost, " lost"),
+      tags$small(counts$Recorded, " recorded · ", counts$`Predicted only`, " predicted only")
+    )
   })
   output$catalog_curve = renderPlot({
-    ggplot(catalog_curve(), aes(size, covered, color = Menu, linetype = Menu)) +
-      geom_line(linewidth = 1) +
-      geom_point(data = catalog_baselines(), size = 3) +
-      scale_x_continuous(breaks = 1:10) +
-      scale_y_continuous(labels = count_label) +
-      scale_color_manual(values = menu_colours) +
-      labs(x = "Number of dishes", y = "Estimated diners reached", color = NULL, linetype = NULL) +
-      theme_minimal(base_size = 13) +
-      theme(legend.position = "bottom")
-  }, alt = "Estimated reach of the coverage and popularity menus at each size.")
+    reach = current_reach()$reached
+    menu_reach_plot(rename(catalog_curve(), reach = covered),
+                    tibble(size = length(current_ids()), reach = sum(reach)), 1:10,
+                    "Estimated diners reached", count_label, length(reach))
+  }, alt = "The curves show estimated reach by menu size. The diamond marks your current order.")
 
   # Shared rankings: an edited order can be any subset of the ten dishes.
   shared_pool = reactive(intersect(shared_dishes$item_id, planner$eligible[[pool_key(input$shared_exclude)]]))
@@ -336,46 +398,44 @@ server = function(input, output, session) {
                 `Diners reached` = paste0(count_label(covered), " (", percent_label(coverage), ")")) |>
       compare_columns()
   })
-  output$custom_coverage = renderText({
-    dishes = intersect(input$custom, shared_dishes$sushi[shared_dishes$item_id %in% shared_pool()])
-    order_size = length(dishes)
-    if (order_size == 0) return("Choose at least one dish to see how many diners your menu reaches.")
+  shared_order = reactive({
+    chosen = filter(shared_dishes, item_id %in% shared_pool(), sushi %in% input$custom)
+    order_size = nrow(chosen)
 
-    # A menu of this size that matches every selected dish is the exact order.
+    # All selected dishes must belong to the same menu of exactly this size.
     matches = shared_items |>
-      filter(sushi %in% dishes) |>
+      filter(item_id %in% chosen$item_id) |>
       count(menu_id) |>
       filter(n == order_size)
-    order = shared_menus |> filter(size == order_size, menu_id %in% matches$menu_id)
-    best = shared_curve() |> filter(size == order_size)
-    best_count = best$covered[best$Menu == "Coverage menu"]
-    popular_count = best$covered[best$Menu == "Popularity menu"]
-    gap = best_count - order$covered
+    shared_menus |>
+      filter(size == order_size, menu_id %in% matches$menu_id) |>
+      mutate(price = sum(prices[as.character(chosen$item_id)]))
+  })
+  output$custom_coverage = renderUI({
+    order = shared_order()
+    if (!nrow(order)) return(p("Choose at least one dish to see your order on the chart."))
+
+    benchmarks = filter(shared_curve(), size == order$size)
+    gap = benchmarks$covered[benchmarks$Menu == "Coverage menu"] - order$covered
+    popular = benchmarks$covered[benchmarks$Menu == "Popularity menu"]
     difference = if (gap == 0) {
       "Your order matches the best coverage at this size."
     } else {
-      paste0("Your order reaches ", count_label(gap), if (gap == 1) " fewer diner" else " fewer diners",
-             " than the coverage menu (", scales::number(100 * gap / order$total, accuracy = 0.01),
-             " percentage points).")
+      paste0("The best menu of this size reaches ", count_label(gap),
+             if (gap == 1) " more diner." else " more diners.")
     }
-    order_price = price_label(shared_dishes$item_id[shared_dishes$sushi %in% dishes])
-    paste0("Your menu (", order$dishes, ") has a total price index of ", order_price,
-           " and reaches ", count_label(order$covered), " of ",
-           count_label(order$total), " diners (", percent_label(order$coverage), "). At this size, ",
-           "the coverage menu reaches ", count_label(best_count),
-           " diners and the popularity menu reaches ", count_label(popular_count), ". ", difference)
+    tagList(
+      p(class = "lead", strong(paste0(count_label(order$covered), " of ", count_label(order$total))),
+        paste0("diners reached (", percent_label(order$coverage), ")")),
+      p(paste0(order$size, if (order$size == 1) " dish" else " dishes", " · ", order$dishes,
+               " · Price index ", sprintf("%.2f", order$price))),
+      p(difference, paste0("The popularity menu of this size reaches ", count_label(popular), " diners."))
+    )
   })
   output$coverage = renderPlot({
-    ggplot(shared_curve(), aes(size, coverage, color = Menu, linetype = Menu)) +
-      geom_line(linewidth = 1) +
-      geom_point(data = shared_baselines(), size = 3) +
-      scale_x_continuous(breaks = seq_along(shared_pool())) +
-      scale_y_continuous(labels = scales::percent) +
-      scale_color_manual(values = menu_colours) +
-      labs(x = "Number of dishes", y = "Diners reached (%)", color = NULL, linetype = NULL) +
-      theme_minimal(base_size = 14) +
-      theme(legend.position = "bottom")
-  }, alt = "Share of diners reached by each starting menu at sizes one through ten.")
+    menu_reach_plot(rename(shared_curve(), reach = coverage), rename(shared_order(), reach = coverage),
+                    seq_along(shared_pool()), "Diners reached (%)", scales::percent, 1)
+  }, alt = "Lines show the coverage and popularity menus. A diamond marks your order at its actual size.")
 }
 
 shinyApp(ui = ui, server = server)

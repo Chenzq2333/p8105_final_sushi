@@ -5,46 +5,35 @@ params:
 ---
 
 <script>
-// Only the local launcher serves the website at this address alongside Shiny.
-if (location.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) &&
-    location.pathname === "/project/live.html") {
-  fetch("../").then(response => response.text()).then(html => {
-    const page = new DOMParser().parseFromString(html, "text/html");
-    if (page.getElementById("sushi-live-planner")) location.replace("../");
-  }).catch(() => {});
-}
+(async function () {
+  const online = `r jsonlite::toJSON(trimws(params$app_url), auto_unbox = TRUE)`;
+  const local = location.protocol === "http:" &&
+    ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) &&
+    location.pathname === "/project/live.html";
+
+  if (local) {
+    try {
+      const response = await fetch("../");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (response.ok && page.getElementById("sushi-live-planner")) {
+        location.replace("../");
+        return;
+      }
+    } catch {
+      // A static preview can have the same path without a local Shiny server.
+    }
+  }
+  if (online) location.replace(online);
+})();
 </script>
 
-Choose a menu size, exclude ingredient groups and compare the two starting orders. Each swap updates the number of diners reached and the total price index. The ten-dish planner counts recorded top-three choices. The 100-dish planner displays recorded likes and additional model predictions separately.
-
-```{r live-online, echo=FALSE}
+```{r planner-fallback, echo=FALSE}
 app_url = trimws(params$app_url)
 if (nzchar(app_url)) {
   stopifnot(grepl("^https://[^/?#[:space:]]+(/[^[:space:]]*)?$", app_url))
-  htmltools::tagList(
-    htmltools::tags$p(htmltools::tags$a("Open the full-screen planner", href = app_url,
-      target = "_blank", rel = "noopener", class = "btn btn-primary")),
-    htmltools::tags$iframe(src = app_url, title = "Interactive sushi menu planner",
-      width = "100%", height = "820", style = "border: 0;", loading = "lazy")
-  )
+  htmltools::tags$noscript(htmltools::tags$a("Open the live planner", href = app_url))
 } else {
-  htmltools::tags$p("Explore the ", htmltools::tags$a("ten-dish menu", href = "planner.html"),
-    " or the ", htmltools::tags$a("100-dish catalog", href = "catalog.html"),
-    " in your browser. For ingredient filters and consecutive swaps, launch the live planner in RStudio.")
+  htmltools::tags$p("To open the live planner locally, run ",
+    htmltools::tags$code('source("run_project.R")'), " in RStudio.")
 }
 ```
-
-<details>
-<summary>Run the live planner in RStudio</summary>
-
-1. Download the [project from GitHub](https://github.com/Chenzq2333/p8105_final_sushi) and open `p8105_final_sushi.Rproj` in RStudio.
-2. Install the packages listed in the [project README](https://github.com/Chenzq2333/p8105_final_sushi#reproduce-the-report-and-website).
-3. Run the launcher in the R console from the project folder. It downloads the survey and builds the local data if needed.
-
-   ```r
-   source("run_project.R")
-   ```
-
-4. Choose **Live planner** on the page that opens. Keep R running while you edit your menu.
-
-</details>

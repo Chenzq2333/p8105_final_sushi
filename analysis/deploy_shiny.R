@@ -1,7 +1,7 @@
 # Source this file from the project root to prepare or publish the live planner.
 prepare_sushi_bundle = function() {
   tables = c("menus.csv", "menu_items.csv", "item_popularity.csv", "catalog_items.csv")
-  required = c("app/app.R", "web/_site.yml", "clean_data/planner_filters.rds",
+  required = c("app/app.R", "app/www/live-planner.css", "web/_site.yml", "clean_data/planner_filters.rds",
                "clean_data/catalog_likes.rds", file.path("results/tables", tables))
   if (!all(file.exists(required))) {
     stop("Open the project and run source(\"rebuild.R\") before preparing the planner.")
@@ -9,7 +9,9 @@ prepare_sushi_bundle = function() {
   bundle = tempfile("sushi-planner-")
   data_dir = file.path(bundle, "data")
   dir.create(file.path(data_dir, "tables"), recursive = TRUE)
+  dir.create(file.path(bundle, "www"))
   stopifnot(file.copy("app/app.R", bundle),
+            file.copy("app/www/live-planner.css", file.path(bundle, "www")),
             file.copy("web/_site.yml", file.path(data_dir, "site.yml")),
             file.copy("clean_data/planner_filters.rds", data_dir),
             all(file.copy(file.path("results/tables", tables), file.path(data_dir, "tables"))))

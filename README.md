@@ -47,7 +47,7 @@ source("analysis/deploy_shiny.R")
 shiny::runApp(prepare_sushi_bundle())
 ```
 
-To publish from a configured shinyapps.io account, install `rsconnect` and call `deploy_sushi(account = "your-account")`. After opening the deployed app, enter its HTTPS address in the `app_url` parameter of `web/live.Rmd` and render the site. The live page then embeds the app and offers a full-screen link.
+To publish from a configured shinyapps.io account, install `rsconnect` and call `deploy_sushi(account = "your-account")`. Set `app_url` in `web/live.Rmd` to the deployed app’s HTTPS address and render the site. Choosing **Live planner** opens the app in the current tab.
 
 ## Update the site
 

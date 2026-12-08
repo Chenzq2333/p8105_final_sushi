@@ -1,0 +1,56 @@
+#sushi-live-planner {
+  color: #243a42;
+  font-size: 16px;
+  line-height: 1.5;
+  padding-bottom: 3rem;
+}
+#sushi-live-planner h1, #sushi-live-planner h3, #sushi-live-planner h4 {
+  color: #204c5c;
+  line-height: 1.2;
+}
+#sushi-live-planner h1 { margin: .65em 0 .5em; }
+#sushi-live-planner h3 { font-size: 1.3em; }
+#sushi-live-planner .nav-tabs { margin-bottom: 1rem; }
+#sushi-live-planner .tab-pane > p { margin: 0 0 1.25rem; }
+#sushi-live-planner .well {
+  background: #f3f7f7;
+  border: 1px solid #ccdadc;
+  box-shadow: none;
+}
+#sushi-live-planner .well > h3:first-child,
+#sushi-live-planner .row > div > h3:first-child { margin-top: 0; }
+#sushi-live-planner .btn-primary {
+  color: white;
+  background: #23596b;
+  border-color: #23596b;
+}
+#sushi-live-planner .btn-primary:hover:enabled { background: #183f4c; }
+#sushi-live-planner :focus-visible { outline: 3px solid #a24d18; outline-offset: 2px; }
+#sushi-live-planner .table-responsive { overflow-x: auto; }
+#sushi-live-planner table, #catalog_current, #catalog_preview, #custom_coverage {
+  font-variant-numeric: tabular-nums;
+}
+#catalog_current, #custom_coverage {
+  padding: 1rem 1.25rem;
+  border-left: 4px solid #34758a;
+  background: #f1f7f7;
+}
+#catalog_current p:last-child, #custom_coverage p:last-child { margin-bottom: 0; }
+#custom_coverage .lead { margin: 0 0 .4em; }
+.reach-total { font-size: 1.3em; margin: .25em 0; }
+.reach-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; }
+.reach-key { display: flex; flex-wrap: wrap; gap: .4em 1.3em; margin: .6em 0 1em; }
+.reach-key i { display: inline-block; width: .85em; height: .85em; margin-right: .3em; }
+.reach-recorded { background: #23596b; }
+.reach-predicted { background: repeating-linear-gradient(135deg, #cb8c62 0 3px, #fae5d5 3px 6px); }
+.reach-outside { background: #d2d9dc; }
+.swap-preview { margin: .75em 0; padding: .7em .85em; background: white; border-left: 3px solid #34758a; }
+.swap-preview p { margin: 0 0 .25em; }
+.catalog-actions { display: flex; flex-wrap: wrap; gap: .4em; }
+.menu-comparison { margin: 1.25em 0; }
+.menu-comparison summary { cursor: pointer; font-size: 1.1em; font-weight: 600; color: #23596b; }
+.menu-comparison[open] summary { margin-bottom: .75em; }
+@media (max-width: 767px) {
+  #sushi-live-planner .btn { min-height: 44px; }
+  #sushi-live-planner .selectize-input { font-size: 16px; }
+}

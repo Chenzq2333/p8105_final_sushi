@@ -284,43 +284,30 @@ $(document).ready(function () {
 
 
 <script>
-// Only the local launcher serves the website at this address alongside Shiny.
-if (location.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) &&
-    location.pathname === "/project/live.html") {
-  fetch("../").then(response => response.text()).then(html => {
-    const page = new DOMParser().parseFromString(html, "text/html");
-    if (page.getElementById("sushi-live-planner")) location.replace("../");
-  }).catch(() => {});
-}
+(async function () {
+  const online = "https://chenzq2333.shinyapps.io/sushi-menu-planner/";
+  const local = location.protocol === "http:" &&
+    ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) &&
+    location.pathname === "/project/live.html";
+
+  if (local) {
+    try {
+      const response = await fetch("../");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (response.ok && page.getElementById("sushi-live-planner")) {
+        location.replace("../");
+        return;
+      }
+    } catch {
+      // A static preview can have the same path without a local Shiny server.
+    }
+  }
+  if (online) location.replace(online);
+})();
 </script>
-<p>Choose a menu size, exclude ingredient groups and compare the two
-starting orders. Each swap updates the number of diners reached and the
-total price index. The ten-dish planner counts recorded top-three
-choices. The 100-dish planner displays recorded likes and additional
-model predictions separately.</p>
-<p>
-<a href="https://chenzq2333.shinyapps.io/sushi-menu-planner/" target="_blank" rel="noopener" class="btn btn-primary">Open the full-screen planner</a>
-</p>
-<iframe src="https://chenzq2333.shinyapps.io/sushi-menu-planner/" title="Interactive sushi menu planner" width="100%" height="820" style="border: 0;" loading="lazy"></iframe>
-<details>
-<summary>
-Run the live planner in RStudio
-</summary>
-<ol style="list-style-type: decimal">
-<li><p>Download the <a
-href="https://github.com/Chenzq2333/p8105_final_sushi">project from
-GitHub</a> and open <code>p8105_final_sushi.Rproj</code> in
-RStudio.</p></li>
-<li><p>Install the packages listed in the <a
-href="https://github.com/Chenzq2333/p8105_final_sushi#reproduce-the-report-and-website">project
-README</a>.</p></li>
-<li><p>Run the launcher in the R console from the project folder. It
-downloads the survey and builds the local data if needed.</p>
-<pre class="r"><code>source(&quot;run_project.R&quot;)</code></pre></li>
-<li><p>Choose <strong>Live planner</strong> on the page that opens. Keep
-R running while you edit your menu.</p></li>
-</ol>
-</details>
+<noscript>
+<a href="https://chenzq2333.shinyapps.io/sushi-menu-planner/">Open the live planner</a>
+</noscript>
 
 
 
