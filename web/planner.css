@@ -41,3 +41,105 @@ details details { margin-left: 1em; }
 }
 .order-result > :first-child { margin-top: 0; }
 .order-result > :last-child { margin-bottom: 0; }
+
+/* Keep the navigation and results in the same palette as the report figures. */
+body {
+  color: #243a42;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.main-container h1, .main-container h2,
+.main-container h3, .main-container h4 {
+  color: #23596b;
+  line-height: 1.2;
+}
+.main-container .section > p { max-width: 78ch; }
+.main-container a:not(.btn) { color: #1f647b; }
+.main-container p a:not(.btn),
+.main-container li:not(.tocify-item) > a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: .14em;
+}
+.main-container .navbar {
+  background: #23596b;
+  border-color: #193f4b;
+}
+.main-container .navbar .navbar-brand,
+.main-container .navbar .navbar-nav > li > a {
+  color: #fff;
+  text-decoration: none;
+  text-shadow: none;
+}
+.main-container .navbar .navbar-nav > .active > a,
+.main-container .navbar .navbar-nav > li > a:hover,
+.main-container .navbar .navbar-nav > li > a:focus {
+  background: #193f4b;
+}
+
+#TOC.tocify {
+  margin-left: 0;
+  border-color: #c6d4d8;
+  border-radius: 4px;
+}
+#TOC .tocify-item { padding: .35em .6em; }
+#TOC .tocify-item.active { color: #fff; background: #23596b; }
+.main-container table { font-variant-numeric: tabular-nums; }
+.main-container caption {
+  color: #34515c;
+  font-weight: 600;
+  text-align: left;
+}
+.main-container thead th {
+  color: #234c5b;
+  background: #f0f6f7;
+}
+.main-container .table-responsive {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.main-container .table-responsive th,
+.main-container .table-responsive td { white-space: normal; }
+.main-container :focus-visible,
+.main-container button.code-folding-btn:focus-visible {
+  outline: 3px solid #a84e1b;
+  outline-offset: 2px;
+}
+.main-container .navbar :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  .main-container .navbar > .container { width: 100%; }
+  .main-container .navbar-nav > li > a { padding-inline: 9px; }
+}
+@media (max-width: 991px) {
+  /* The R Markdown template also emits plain tables without a scroll wrapper. */
+  .main-container table:has(tr > :nth-child(5)) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .main-container .table-responsive table:has(tr > :nth-child(5)) {
+    display: table;
+    overflow: visible;
+  }
+}
+@media (max-width: 767px) {
+  .main-container .toc-content {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  #TOC.tocify {
+    position: relative;
+    max-height: 36vh;
+    margin: 0 0 1rem;
+  }
+  .main-container h1.title { font-size: 30px; }
+  .main-container h2 { font-size: 25px; }
+  .main-container .navbar-toggle { color: white; }
+  .main-container .navbar-toggle::before { content: "Menu"; }
+  .main-container .navbar-toggle .icon-bar { display: none; }
+  .order-controls select { font-size: 16px; }
+  .dish-choices label { min-height: 44px; }
+}

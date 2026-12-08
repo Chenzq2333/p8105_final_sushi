@@ -15,10 +15,9 @@ navbar:
       href: report.html
   right:
     - text: "GitHub"
+      icon: fa-github fa-lg
       href: https://github.com/Chenzq2333/p8105_final_sushi
 output:
   html_document:
     theme: cerulean
     css: planner.css
-    highlight: null
-    mathjax: null
