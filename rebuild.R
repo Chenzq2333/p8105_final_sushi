@@ -10,6 +10,7 @@ analysis_scripts = c(
   "eda_survey.R",
   "planner_filters.R",
   "catalog_menu_validation.R",
+  # catalog_mf.R checks its estimates against catalog_baskets.csv from this step.
   "catalog_rating_validation.R",
   "catalog_mf.R"
 )

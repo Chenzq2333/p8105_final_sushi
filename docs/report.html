@@ -377,43 +377,28 @@ Xue (yx3108) · Zhiquan Chen (zc2961) · Zhuoxuan Li (zl3804)</h4>
 
 <div id="motivation" class="section level2">
 <h2>1. Motivation</h2>
-<p>Suppose our class can share three sushi dishes. Tuna and fatty tuna
-each have many fans, but some of the same diners would order both. Could
-a less popular dish give more people at the table a favorite? We used
-preferences from 5,000 survey respondents in Japan to compare orders of
-the same size.</p>
+<p>If the table can share only three dishes, a vote for the most popular
+ones might give some people several favorites and leave others with
+none. We asked how many more diners could get a dish they like if we
+chose the dishes together, and how that advantage changes as the order
+grows.</p>
 </div>
 <div id="related-work" class="section level2">
 <h2>2. Related Work</h2>
-<p>Kamishima studied how to recommend a dish from a diner’s ranking.
-Kamishima and Akaho later tested how much rankings could tell a model
-about individual preferences. Their work suggested that a diner’s order
-of ten familiar dishes might help us predict how they would rate another
-dish. <a
-href="https://www.kamishima.net/archive/2003-p-kdd.pdf">Kamishima
-(2003)</a> · <a
-href="https://www.kamishima.net/archive/2010-p-recsys-print.pdf">Kamishima
-and Akaho (2010)</a></p>
-<p>Lu and Boutilier studied how to select a limited set of options when
-different people would choose different favorites. We use that idea to
-score a shared menu. Each diner contributes one to its coverage if the
-menu contains at least one dish they like. <a
-href="https://ijcai.org/proceedings/2011/57">Lu and Boutilier
-(2011)</a></p>
+<p>Kamishima and Akaho used sushi rankings and scores to predict how an
+individual diner would order a list of dishes by preference. A shared
+order poses a different question. Even when we know each dish’s
+popularity, we still need to know whether its fans already have a
+favorite on the table. <a
+href="https://www.kamishima.net/archive/2010-p-recsys-print.pdf"
+target="_blank" rel="noopener">Kamishima and Akaho (2010)</a></p>
 </div>
-<div id="initial-questions" class="section level2">
-<h2>3. Initial Questions</h2>
-<p>How much does choosing dishes together improve coverage over ordering
-the most popular dishes? We began with ten dishes everyone ranked. Once
-we could count exactly who gained or lost a favorite, we asked whether
-diners in different regions or age groups would benefit from their own
-menus.</p>
-<p>Expanding to 100 dishes changed what we could measure. Each diner
-scored only ten, so we tested regression and matrix factorization on
-ratings we could hide and then check. A model could predict individual
-scores reasonably well and still miss how many people would enjoy <em>at
-least one</em> dish. That led us to compare two ways of estimating menu
-coverage and to show recorded likes separately in the planners.</p>
+<div id="initial-questions-evolution" class="section level2">
+<h2>3. Initial Questions &amp; Evolution</h2>
+<p>We started with ten dishes that everyone ranked, so we could count
+exactly how many diners each menu reached. Then we tried the same
+ordering decision with a larger catalog, where each diner had rated only
+some of the dishes.</p>
 </div>
 <div id="data" class="section level2">
 <h2>4. Data</h2>
@@ -433,18 +418,78 @@ per diner and dish. We removed −1, the code for an unrated dish, and
 kept zero, the lowest recorded score. That left 50,000 rankings and
 50,000 ratings. Depending on the dish, as few as 50 or as many as 1,546
 diners supplied a rating.</p>
+<p>The SUSHI Preference Data Set contains preference information
+collected using both ranking and rating methods. The dataset also
+provides respondent characteristics and item-level sushi attributes. The
+original survey includes 5,000 respondents and 100 sushi items.</p>
+<p>For this analysis, we use the cleaned respondent-level rating data,
+item-level sushi attributes, and the original item metadata.</p>
+<p>Each observed rating ranges from 0 to 4, where 0 represents the
+lowest observed preference and 4 represents the highest observed
+preference. The value -1 in the original scoring data indicates an
+unrated item and is excluded from the rating summaries.</p>
+<p>The Set B rating data contain 50,000 observed ratings: each
+respondent rated 10 assigned sushi items out of the 100-item catalog.
+Therefore, the item-level number of ratings varies substantially across
+sushi items.</p>
+<div id="item-attributes" class="section level3">
+<h3>Item attributes</h3>
+<p>The original sushi attribute file contains several categorical and
+numeric variables.</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Variable</th>
+<th align="left">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>style</code></td>
+<td align="left">Sushi style: Roll or Other</td>
+</tr>
+<tr class="even">
+<td align="left"><code>major</code></td>
+<td align="left">Major category: Seafood or Non-seafood</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>minor</code></td>
+<td align="left">Ingredient subcategory, coded 0–11</td>
+</tr>
+<tr class="even">
+<td align="left"><code>heaviness</code></td>
+<td align="left">Taste richness, from 0 (Rich/Oily) to 4
+(Light/Refreshing)</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>eat_freq</code></td>
+<td align="left">Respondents’ eating frequency category</td>
+</tr>
+<tr class="even">
+<td align="left"><code>price</code></td>
+<td align="left">Normalized price</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>shop_freq</code></td>
+<td align="left">Frequency with which sushi is supplied by shops</td>
+</tr>
+</tbody>
+</table>
+<p>The original <code>minor</code> variable is retained as a numeric
+category code. We do not assign ingredient names to these codes without
+a verified codebook mapping.</p>
+</div>
 </div>
 <div id="exploratory-analysis" class="section level2">
 <h2>5. Exploratory Analysis</h2>
-<div id="rating-patterns-in-the-100-dish-catalog"
+<div id="rating-distribution-and-two-definitions-of-average-popularity"
 class="section level3">
-<h3>Rating patterns in the 100-dish catalog</h3>
-<p>Each diner rated ten assigned dishes from the catalog. A score of 0
-is the lowest recorded rating. The survey used −1 for an unassigned
-dish, so only scores from 0 through 4 enter the summaries below. We
-count a score of 3 or 4 as a like.</p>
-<div id="how-popular-is-the-average-dish" class="section level4">
-<h4>How popular is the average dish?</h4>
+<h3>1. Rating distribution and two definitions of average
+popularity</h3>
 <pre class="r"><code>ggplot(
   rating_dist,
   aes(
@@ -455,7 +500,7 @@ count a score of 3 or 4 as a like.</p>
 ) +
   geom_col(width = 0.7) +
   geom_text(
-    aes(label = scales::comma(n_ratings)),
+    aes(label = comma(n_ratings)),
     vjust = -0.35,
     size = 3.5
   ) +
@@ -470,7 +515,7 @@ count a score of 3 or 4 as a like.</p>
     )
   ) +
   scale_y_continuous(
-    labels = scales::comma,
+    labels = comma,
     expand = expansion(mult = c(0, 0.12))
   ) +
   labs(
@@ -480,19 +525,30 @@ count a score of 3 or 4 as a like.</p>
     fill = &quot;Rating group&quot;
   )</code></pre>
 <p><img src="report_files/figure-html/eda-rating-dist-1.png" alt="Bar chart showing the distribution of 50,000 sushi ratings from 0 to 4, with ratings of 3 and 4 highlighted." width="100%" /></p>
-<p>Across 50,000 ratings, <strong>60.21%</strong> were likes. Averaging
-the 100 dish-specific like rates gives <strong>50.21%</strong>. A dish
-that appears on many questionnaires carries more weight in the first
-calculation. In the second, a dish rated 50 times counts just as much as
-one rated 1,546 times.</p>
+<p>The pooled positive-rating share is <strong>60.21%</strong>. This
+quantity is calculated by dividing the total number of ratings equal to
+3 or 4 by all 50,000 observed ratings.</p>
+<p>In contrast, the mean item-level like share is
+<strong>50.21%</strong>. It is calculated by first computing the
+positive-rating proportion separately for each of the 100 sushi items,
+and then taking the unweighted average of these 100 proportions.</p>
+<p>These two quantities differ because sushi items receive very
+different numbers of ratings. The pooled share gives every individual
+rating equal weight, so frequently rated items contribute more
+observations. The mean item-level share gives every sushi item equal
+weight, regardless of how many ratings it receives.</p>
+<p>The pooled share therefore describes the probability that a randomly
+selected observed rating is positive, whereas the item-level average
+describes the average observed popularity across the 100 sushi
+items.</p>
 <pre class="r"><code>share_comparison &lt;- tibble(
   Measure = c(
     &quot;Pooled positive-rating share&quot;,
     &quot;Mean item-level like share&quot;
   ),
   Estimate = c(
-    scales::percent(pooled_share, accuracy = 0.01),
-    scales::percent(mean_item_share, accuracy = 0.01)
+    percent(pooled_share, accuracy = 0.01),
+    percent(mean_item_share, accuracy = 0.01)
   ),
   Weighting = c(
     &quot;Each observed rating receives equal weight&quot;,
@@ -532,8 +588,9 @@ knitr::kable(
 </tbody>
 </table>
 </div>
-<div id="why-some-dishes-received-more-ratings" class="section level4">
-<h4>Why some dishes received more ratings</h4>
+<div id="exposure-bias-shop-frequency-and-number-of-ratings"
+class="section level3">
+<h3>2. Exposure bias: shop frequency and number of ratings</h3>
 <pre class="r"><code>ggplot(
   item_features,
   aes(
@@ -547,7 +604,7 @@ knitr::kable(
     size = 2.5
   ) +
   geom_smooth(
-    method = &quot;lm&quot;, formula = y ~ x,
+    method = &quot;lm&quot;,
     se = FALSE,
     color = eda_orange,
     linewidth = 1
@@ -560,14 +617,14 @@ knitr::kable(
     hjust = 0,
     label = paste0(
       &quot;r = &quot;, round(exposure_cor, 3),
-      &quot;\nMin = &quot;, scales::comma(min_ratings),
-      &quot;\nMedian = &quot;, scales::comma(median_ratings),
-      &quot;\nMax = &quot;, scales::comma(max_ratings)
+      &quot;\nMin = &quot;, comma(min_ratings),
+      &quot;\nMedian = &quot;, comma(median_ratings),
+      &quot;\nMax = &quot;, comma(max_ratings)
     ),
     size = 3.5
   ) +
   scale_y_continuous(
-    labels = scales::comma
+    labels = comma
   ) +
   labs(
     title = &quot;Shop Supply Frequency and Rating Exposure&quot;,
@@ -575,69 +632,114 @@ knitr::kable(
     y = &quot;Number of observed ratings&quot;
   )</code></pre>
 <p><img src="report_files/figure-html/eda-exposure-bias-1.png" alt="Scatterplot of shop supply frequency against number of ratings for 100 sushi items, with a fitted linear trend." width="100%" /></p>
-<p>The survey sampled dishes more often when shops carried them more
-frequently. Across the 100 dishes, shop frequency and rating count had a
-correlation of <strong>0.997</strong>. Ninety percent of diner–dish
-pairs have no recorded score, and the selection rule helps explain which
-dishes are missing. A count of likes therefore reflects both how often
-diners saw a dish and how often they liked it.</p>
-<p>For the catalog summary, we also calculated a stabilized like rate
-for each dish. We added the equivalent of 30 ratings at the pooled like
-rate. This pulls estimates for seldom-rated dishes toward the overall
-rate more strongly than estimates for frequently rated dishes.</p>
+<p>The number of ratings ranges from <strong>50</strong> to
+<strong>1,546</strong>, with a median of <strong>335</strong> per
+item.</p>
+<p>The correlation between shop supply frequency and the number of
+ratings is <strong>0.997</strong>. This strong positive association
+indicates that sushi items supplied more frequently by shops tend to
+receive more ratings.</p>
+<p>Because each respondent rated only 10 of the 100 sushi items,
+approximately 90% of the respondent-item combinations are unobserved.
+This missingness is not completely random (MCAR): item exposure is
+related to shop supply frequency. Consequently, raw item-level
+popularity estimates should be interpreted in the context of unequal
+exposure.</p>
 </div>
-<div id="flavor-price-and-preference" class="section level4">
-<h4>Flavor, price and preference</h4>
-<pre class="r"><code>label_positions &lt;- tribble(
-  ~sushi,              ~label_x, ~label_y,
-  &quot;Fatty Tuna&quot;,             0.35,    0.96,
-  &quot;Mildly Fatty Tuna&quot;,      1.31,    0.99,
-  &quot;Sea Urchin&quot;,             0.38,    0.54,
-  &quot;Salmon Roe&quot;,             1.53,    0.61,
-  &quot;Tuna&quot;,                   2.02,    0.91,
-  &quot;Shrimp&quot;,                 3.04,    0.84,
-  &quot;Sea Eel&quot;,                0.44,    0.72,
-  &quot;Cucumber Roll&quot;,          3.48,    0.36
-)
-label_items &lt;- inner_join(label_positions, item_features, by = &quot;sushi&quot;)
+<div id="sushi-flavor-and-price-profile" class="section level3">
+<h3>3. Sushi flavor and price profile</h3>
+<pre class="r"><code>label_items &lt;- item_features |&gt;
+  filter(
+    str_detect(
+      str_to_lower(sushi),
+      &quot;fatty tuna|sea urchin|salmon roe|tuna|shrimp|sea eel|cucumber roll&quot;
+    )
+  )
 
-ggplot(item_features, aes(heaviness, like_share)) +
-  geom_point(aes(color = price), size = 2.3, alpha = 0.85) +
-  geom_segment(data = label_items, aes(xend = label_x, yend = label_y),
-               color = &quot;#52646b&quot;, linewidth = 0.3) +
-  geom_label(data = label_items, aes(x = label_x, y = label_y, label = sushi),
-             size = 3, linewidth = 0, label.padding = grid::unit(0.11, &quot;lines&quot;)) +
-  scale_color_gradient(low = eda_blue, high = eda_orange, name = &quot;Price index&quot;) +
-  scale_x_continuous(limits = c(0, 4), breaks = 0:4,
-                     labels = c(&quot;0\nRich/oily&quot;, &quot;1&quot;, &quot;2&quot;, &quot;3&quot;, &quot;4\nLight/refreshing&quot;),
-                     expand = expansion(add = c(0.23, 0.48))) +
-  scale_y_continuous(limits = c(0, 1), labels = scales::label_percent(),
-                     expand = expansion(add = c(0.02, 0.05))) +
-  labs(x = &quot;Taste scale&quot;, y = &quot;Share of ratings of 3 or 4&quot;) +
-  theme(legend.position = &quot;bottom&quot;)</code></pre>
-<p><img src="report_files/figure-html/eda-flavor-profile-1.png" alt="Eight dishes labeled among 100. Fatty tuna and sea eel sit on the richer side, shrimp on the lighter side. Color shows the normalized price index." width="100%" /></p>
-<p>Dishes with higher price indices tended to have higher like rates (r
-= 0.41). Richer dishes also tended to draw more likes (r = -0.23 on a
-scale running from rich to light). Fatty tuna and sea eel sit on the
-richer side of that scale, while shrimp sits farther toward the light
-end. To see whether shrimp brings new diners to a fatty-tuna menu, we
-next use rankings that tell us which dishes each person likes.</p>
+ggplot(
+  item_features,
+  aes(
+    x = heaviness,
+    y = like_share,
+    color = price
+  )
+) +
+  geom_point(
+    size = 2.5,
+    alpha = 0.85
+  ) +
+  geom_text(
+    data = label_items,
+    aes(label = sushi),
+    color = &quot;black&quot;,
+    size = 2.8,
+    check_overlap = TRUE,
+    nudge_y = 0.025,
+    show.legend = FALSE
+  ) +
+  scale_color_gradient(
+    low = eda_blue,
+    high = eda_orange,
+    name = &quot;Normalized price&quot;
+  ) +
+  scale_x_continuous(
+    breaks = 0:4,
+    labels = c(
+      &quot;0\nRich/Oily&quot;,
+      &quot;1&quot;,
+      &quot;2&quot;,
+      &quot;3&quot;,
+      &quot;4\nLight/Refreshing&quot;
+    )
+  ) +
+  scale_y_continuous(
+    labels = percent_format()
+  ) +
+  labs(
+    title = &quot;Sushi Flavor, Price, and Observed Popularity&quot;,
+    x = &quot;Heaviness&quot;,
+    y = &quot;Observed item-level like share&quot;
+  )</code></pre>
+<p><img src="report_files/figure-html/eda-flavor-profile-1.png" alt="Scatterplot of sushi heaviness against observed item-level like share, with point color representing normalized price." width="100%" /></p>
+<p>The correlation between normalized price and observed item-level like
+share is <strong>0.41</strong>, while the correlation between heaviness
+and like share is <strong>-0.23</strong>.</p>
+<p>These are descriptive associations rather than causal effects. In
+particular, the heaviness scale runs from rich and oily (0) to light and
+refreshing (4), so a negative correlation indicates that items with
+higher heaviness scores tend to have lower observed like shares.</p>
+<p>The distribution of sushi preferences across flavor profiles
+motivates examining whether a menu should combine items with different
+characteristics rather than selecting only the most popular individual
+items.</p>
 </div>
-<div id="ingredient-groups" class="section level4">
-<h4>Ingredient groups</h4>
-<p>The survey groups dishes first as seafood or non-seafood, then into
-12 ingredient categories. The tables give each dish equal weight in the
-mean item-level rate and each rating equal weight in the pooled
-rate.</p>
+<div id="supplementary-analysis-popularity-across-ingredient-categories"
+class="section level3">
+<h3>4. Supplementary analysis: popularity across ingredient
+categories</h3>
+<p>The <code>major</code> variable distinguishes Seafood from
+Non-seafood items. The <code>minor</code> variable provides a finer
+ingredient-category code (0–11).</p>
+<p>We compare categories using two summaries:</p>
+<ol style="list-style-type: decimal">
+<li>Mean item-level like share: each sushi item receives equal
+weight.</li>
+<li>Pooled like share: each observed rating receives equal weight.</li>
+</ol>
+<p>These summaries help distinguish whether a category contains
+individually popular items from whether its total set of observed
+ratings has a high positive-rating proportion.</p>
+<div id="major-categories" class="section level4">
+<h4>Major categories</h4>
 <pre class="r"><code>major_display &lt;- major_summary |&gt;
   transmute(
     Category = major_label,
     `Number of sushi items` = n_items,
     `Total ratings` = total_ratings,
     `Mean item-level like share` =
-      scales::percent(mean_item_like_share, accuracy = 0.1),
+      percent(mean_item_like_share, accuracy = 0.1),
     `Pooled like share` =
-      scales::percent(pooled_like_share, accuracy = 0.1)
+      percent(pooled_like_share, accuracy = 0.1)
   )
 
 knitr::kable(
@@ -690,7 +792,7 @@ knitr::kable(
   geom_col(width = 0.6, show.legend = FALSE) +
   geom_text(
     aes(
-      label = scales::percent(
+      label = percent(
         mean_item_like_share,
         accuracy = 0.1
       )
@@ -705,7 +807,7 @@ knitr::kable(
     )
   ) +
   scale_y_continuous(
-    labels = scales::label_percent(),
+    labels = percent_format(),
     limits = c(0, 1),
     expand = expansion(mult = c(0, 0.08))
   ) +
@@ -715,8 +817,9 @@ knitr::kable(
     y = &quot;Mean item-level like share&quot;
   )</code></pre>
 <p><img src="report_files/figure-html/eda-major-plot-1.png" alt="Bar chart comparing the mean item-level like share of Seafood and Non-seafood sushi categories." width="100%" /></p>
-<p>The finer categories show how much variation the broad seafood group
-contains.</p>
+</div>
+<div id="minor-ingredient-categories" class="section level4">
+<h4>Minor ingredient categories</h4>
 <pre class="r"><code>minor_display &lt;- minor_summary |&gt;
   transmute(
     `Minor code` = minor,
@@ -724,9 +827,9 @@ contains.</p>
     `Number of sushi items` = n_items,
     `Total ratings` = total_ratings,
     `Mean item-level like share` =
-      scales::percent(mean_item_like_share, accuracy = 0.1),
+      percent(mean_item_like_share, accuracy = 0.1),
     `Pooled like share` =
-      scales::percent(pooled_like_share, accuracy = 0.1)
+      percent(pooled_like_share, accuracy = 0.1)
   )
 
 knitr::kable(
@@ -736,12 +839,12 @@ knitr::kable(
 <table>
 <caption>Popularity summaries by minor ingredient category</caption>
 <colgroup>
-<col width="9%" />
-<col width="18%" />
-<col width="19%" />
+<col width="10%" />
+<col width="16%" />
+<col width="20%" />
 <col width="12%" />
-<col width="23%" />
-<col width="15%" />
+<col width="24%" />
+<col width="16%" />
 </colgroup>
 <thead>
 <tr class="header">
@@ -756,7 +859,7 @@ knitr::kable(
 <tbody>
 <tr class="odd">
 <td align="right">0</td>
-<td align="left">Blue-skinned fish</td>
+<td align="left">Minor category 0</td>
 <td align="right">15</td>
 <td align="right">6936</td>
 <td align="left">47.4%</td>
@@ -764,7 +867,7 @@ knitr::kable(
 </tr>
 <tr class="even">
 <td align="right">1</td>
-<td align="left">Red-fleshed fish</td>
+<td align="left">Minor category 1</td>
 <td align="right">10</td>
 <td align="right">7357</td>
 <td align="left">78.1%</td>
@@ -772,7 +875,7 @@ knitr::kable(
 </tr>
 <tr class="odd">
 <td align="right">2</td>
-<td align="left">White-fleshed fish</td>
+<td align="left">Minor category 2</td>
 <td align="right">11</td>
 <td align="right">3917</td>
 <td align="left">51.4%</td>
@@ -780,7 +883,7 @@ knitr::kable(
 </tr>
 <tr class="even">
 <td align="right">3</td>
-<td align="left">Sauced fish (tare)</td>
+<td align="left">Minor category 3</td>
 <td align="right">3</td>
 <td align="right">2520</td>
 <td align="left">59.1%</td>
@@ -788,7 +891,7 @@ knitr::kable(
 </tr>
 <tr class="odd">
 <td align="right">4</td>
-<td align="left">Clams and shellfish</td>
+<td align="left">Minor category 4</td>
 <td align="right">14</td>
 <td align="right">7134</td>
 <td align="left">41.4%</td>
@@ -796,7 +899,7 @@ knitr::kable(
 </tr>
 <tr class="even">
 <td align="right">5</td>
-<td align="left">Squid and octopus</td>
+<td align="left">Minor category 5</td>
 <td align="right">4</td>
 <td align="right">3748</td>
 <td align="left">56.0%</td>
@@ -804,7 +907,7 @@ knitr::kable(
 </tr>
 <tr class="odd">
 <td align="right">6</td>
-<td align="left">Shrimp and crab</td>
+<td align="left">Minor category 6</td>
 <td align="right">7</td>
 <td align="right">5661</td>
 <td align="left">72.1%</td>
@@ -812,7 +915,7 @@ knitr::kable(
 </tr>
 <tr class="even">
 <td align="right">7</td>
-<td align="left">Fish roe</td>
+<td align="left">Minor category 7</td>
 <td align="right">9</td>
 <td align="right">4196</td>
 <td align="left">42.4%</td>
@@ -820,7 +923,7 @@ knitr::kable(
 </tr>
 <tr class="odd">
 <td align="right">8</td>
-<td align="left">Other seafood</td>
+<td align="left">Minor category 8</td>
 <td align="right">6</td>
 <td align="right">2386</td>
 <td align="left">30.2%</td>
@@ -828,7 +931,7 @@ knitr::kable(
 </tr>
 <tr class="even">
 <td align="right">9</td>
-<td align="left">Egg</td>
+<td align="left">Minor category 9</td>
 <td align="right">1</td>
 <td align="right">1353</td>
 <td align="left">61.0%</td>
@@ -836,7 +939,7 @@ knitr::kable(
 </tr>
 <tr class="odd">
 <td align="right">10</td>
-<td align="left">Meat other than fish</td>
+<td align="left">Minor category 10</td>
 <td align="right">5</td>
 <td align="right">643</td>
 <td align="left">37.1%</td>
@@ -844,7 +947,7 @@ knitr::kable(
 </tr>
 <tr class="even">
 <td align="right">11</td>
-<td align="left">Vegetables</td>
+<td align="left">Minor category 11</td>
 <td align="right">15</td>
 <td align="right">4149</td>
 <td align="left">44.5%</td>
@@ -868,14 +971,15 @@ knitr::kable(
     alpha = 0.55,
     outlier.shape = NA
   ) +
-  geom_point(
-    position = position_jitter(width = 0.12, height = 0, seed = 8105),
+  geom_jitter(
+    width = 0.12,
+    height = 0,
     color = eda_orange,
     alpha = 0.75,
     size = 2
   ) +
   scale_y_continuous(
-    labels = scales::label_percent()
+    labels = percent_format()
   ) +
   coord_flip() +
   labs(
@@ -884,6 +988,15 @@ knitr::kable(
     y = &quot;Observed item-level like share&quot;
   )</code></pre>
 <p><img src="report_files/figure-html/eda-minor-plot-1.png" alt="Boxplots of observed item-level like shares across the 12 minor ingredient categories, with individual sushi items shown as points." width="100%" /></p>
+<p>The category summaries provide a descriptive view of how popularity
+varies across broad and fine-grained sushi categories. Differences
+between categories may motivate further investigation of preference
+heterogeneity and personalized recommendations.</p>
+<p>However, category-level popularity alone does not establish menu
+complementarity. Complementarity depends on whether different items
+appeal to different respondents, which requires examining
+respondent-level preference patterns in the subsequent menu
+analysis.</p>
 </div>
 </div>
 <div id="which-dishes-reach-different-diners" class="section level3">
@@ -1018,7 +1131,6 @@ dimension.</p>
     position = position_dodge(width = 0.8),
     width = 0.7
   ) +
-  guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
   facet_wrap(
     ~ panel,
     ncol = 1,
@@ -1045,6 +1157,7 @@ dimension.</p>
     y = NULL,
     fill = &quot;Subgroup&quot;
   ) +
+  theme_minimal() +
   theme(legend.position = &quot;bottom&quot;)</code></pre>
 <p><img src="report_files/figure-html/sub-dish-gaps-1.png" alt="Sushi preference rates across demographic groups in Set A and regional rating differences in Set B." width="100%" /></p>
 <p>After adjustment for multiple comparisons, significant differences
@@ -1173,6 +1286,7 @@ ggplot() +
     color = NULL,
     shape = NULL
   ) +
+  theme_minimal() +
   theme(legend.position = &quot;bottom&quot;)</code></pre>
 <p><img src="report_files/figure-html/sub-menu-robustness-1.png" alt="Test coverage and paired bootstrap confidence intervals for seven demographic subgroups." width="100%" /></p>
 <pre class="r"><code>sub_menu_eval |&gt;
@@ -1301,24 +1415,30 @@ menus.</caption>
 </tr>
 </tbody>
 </table>
-<p>The general menu gave 92.7%–96.2% of test diners in each subgroup at
-least one top-three dish. East and West Japan independently chose the
-same three dishes in training, choosing shrimp, sea eel and fatty tuna.
-Men and diners aged 30–49 also chose that menu, so their paired coverage
-differences are exactly zero.</p>
-<p>Women, diners under 30 and diners aged 50 or older chose different
-menus in training. For women, switching menus reached four additional
-test diners (496 versus 492). In the oldest group it reached two fewer
-(74 versus 76), out of just 79 test diners. All three intervals include
-zero. These comparisons support using one general menu when planning for
-a mixed group.</p>
+<p>Although individual sushi preferences differed across demographic
+groups, the general menu performed well in all seven subgroups, with
+test coverage ranging from 92.7% to 96.2%. The same combination of
+Shrimp, Sea Eel, and Fatty Tuna was selected independently for East
+Japan, West Japan, males, and respondents aged 30–49.</p>
+<p>For the remaining three subgroups, the alternative menus did not
+provide a clear improvement in test coverage. All paired bootstrap
+confidence intervals included zero. In particular, the subgroup-specific
+menu for respondents aged 50 and above had a lower test coverage than
+the general menu. These findings suggest that a well-chosen menu with
+complementary dishes can accommodate different preferences without
+requiring a separate menu for every demographic group. However, the
+relatively small test sample in the oldest age group limits the
+precision of this comparison.</p>
+<p>For the four subgroups that selected the same menu as the general
+population, the coverage difference was exactly zero because the two
+menus were identical.</p>
 </div>
 <div id="sensitivity-analysis" class="section level4">
 <h4>Sensitivity Analysis</h4>
-<p>How does the same menu fare when a diner wants one of their top two
-dishes? We kept the two three-dish menus chosen in training and counted
-coverage again among the 1,000 test diners, using top-two, top-three and
-top-four favorites in turn.</p>
+<p>To examine whether our results depended on the definition of a
+preferred dish, we repeated the coverage evaluation using three
+different thresholds: top two, top three, and top four ranked dishes.
+Both menus were kept fixed as selected from the training data.</p>
 <pre class="r"><code>read_result(&quot;subgroup_sensitivity.csv&quot;) |&gt;
   select(
     threshold,
@@ -1365,6 +1485,7 @@ top-four favorites in turn.</p>
     y = &quot;Test coverage&quot;,
     color = NULL
   ) +
+  theme_minimal() +
   theme(legend.position = &quot;bottom&quot;)</code></pre>
 <p><img src="report_files/figure-html/sub-sensitivity-1.png" alt="Test coverage of optimized and popularity-based menus under three preference thresholds." width="100%" /></p>
 <p>The coverage-optimized menu performed better than the
@@ -1621,19 +1742,20 @@ sub_pareto |&gt;
   ) +
   labs(
     title = &quot;Price and Coverage of Three-Dish Menus&quot;,
-    subtitle = &quot;Dark points mark the frontier. The dashed line marks the budget.&quot;,
+    subtitle = &quot;Blue points: Pareto-optimal menus; dashed line: budget limit&quot;,
     x = &quot;Total normalized price index&quot;,
     y = &quot;Coverage&quot;
-  )</code></pre>
+  ) +
+  theme_minimal()</code></pre>
 <p><img src="report_files/figure-html/sub-pareto-frontier-1.png" alt="Pareto frontier showing normalized total price and coverage for all 120 three-dish menu combinations." width="100%" /></p>
-<p>Each point on the frontier gives the greatest coverage available at
-its price or less. For example, a budget of 6 gives shrimp, sea eel and
-tuna a price index of 5.71 and coverage of 80.4%. Spending 8.32 on the
-unrestricted menu raises coverage to 93.1%.</p>
-<p>These figures describe the full set of 5,000 diners. Prices are
-relative indices from the survey. The ingredient filters follow its dish
-categories. A restaurant can confirm ingredients and preparation for
-diners with food allergies.</p>
+<p>The Pareto frontier identifies menus for which coverage cannot be
+improved without increasing the total price. It provides a practical way
+to choose between competing budget and coverage objectives.</p>
+<p>These results are based on full-sample optimization rather than
+independent test-set evaluation. The price variable is a normalized
+index, not an actual monetary cost. Ingredient restrictions are based on
+the available dataset categories and should not be interpreted as
+guarantees of food allergy safety.</p>
 </div>
 </div>
 <div id="predicting-ratings-for-the-ten-shared-dishes"
@@ -1752,28 +1874,39 @@ their ratings and the competing predictions together.</p>
 </table>
 </details>
 </div>
-<div id="predicting-held-out-catalog-scores" class="section level3">
-<h3>Predicting held-out catalog scores</h3>
-<p>Diners who rated tuna highly sometimes disagreed about other dishes.
-Could a few scores reveal a preference that carried across the catalog?
-We fitted a matrix factorization (MF) model to scores from 3,500
-training diners. Each prediction combines the overall mean, a diner
-effect, a dish effect and the agreement between the diner’s and the
-dish’s latent factors. We estimated dish factors from the training data
-by alternating least squares (ALS).</p>
-<p>For each of 500 validation diners and 1,000 test diners, we revealed
-five ratings and held out the other five. We kept the trained dish
-factors fixed and used only the five visible scores to estimate each new
-diner’s effect and factors. We restricted predicted scores to the
-survey’s 0–4 scale.</p>
-<div id="choosing-the-number-of-factors" class="section level4">
-<h4>Choosing the number of factors</h4>
-<p>We tried 27 combinations of factor dimension, bias penalty and factor
-penalty. Each diner had only five visible scores, so we allowed the
-factor penalty to shrink the taste estimates more strongly than the
-overall diner effect. On the 90 dishes outside the ranked set, the
-lowest validation root mean squared error (RMSE) was 1.096, with eight
-factors, a bias penalty of 2 and a factor penalty of 20.</p>
+<div id="rating-prediction-and-matrix-factorization"
+class="section level3">
+<h3>Rating Prediction and Matrix Factorization</h3>
+<p><em>Ruoqi Wang · 2026-12-07</em></p>
+<p>Predicting individual sushi preferences is challenging because each
+respondent rated only 10 of the 100 sushi items in Set B. To evaluate
+predictive performance under sparse-rating conditions, we divided the
+5,000 respondents into training (3,500), validation (500), and test
+(1,000) sets. For each validation and test respondent, five ratings were
+treated as visible, while the remaining five were held out for
+evaluation. We compared five rating prediction models: a dish-mean
+baseline, a Set B-only rating model, a personalized rating model
+incorporating Set A rankings, a biased matrix factorization model, and a
+hybrid model combining personalized and matrix factorization
+predictions. The biased matrix factorization model represents each
+rating as the sum of a global mean, respondent and item biases, and the
+inner product of respondent and item latent factors. We implemented
+alternating least squares (ALS) in R with separate regularization
+penalties for biases and latent factors to reduce overfitting under
+sparse-rating conditions. For new respondents, the learned item
+parameters were held fixed, and respondent-specific parameters were
+estimated using only the five visible ratings. All predicted ratings
+were restricted to the original rating scale of 0–4.</p>
+<div id="hyperparameter-tuning" class="section level4">
+<h4>Hyperparameter Tuning</h4>
+<p>We evaluated 27 combinations of latent dimensions and regularization
+penalties. The optimal configuration was selected by minimizing
+validation RMSE for the 90 dishes outside Set A. The selected model used
+eight latent factors, a bias penalty of 2, and a latent factor penalty
+of 20. This configuration achieved a validation RMSE of approximately
+1.10 for dishes outside Set A. Separate regularization allowed the model
+to control the complexity of latent preferences while retaining
+respondent-specific rating tendencies.</p>
 <pre class="r"><code>read_result(&quot;catalog_mf_tuning.csv&quot;) |&gt;
   mutate(
     k = factor(k),
@@ -1791,7 +1924,7 @@ factors, a bias penalty of 2 and a factor penalty of 20.</p>
   geom_point(size = 2.5) +
   facet_wrap(
     ~ lam_b,
-    labeller = labeller(lam_b = function(x) paste(&quot;Bias penalty&quot;, x))
+    labeller = label_both
   ) +
   scale_color_manual(
     values = c(
@@ -1816,220 +1949,106 @@ factors, a bias penalty of 2 and a factor penalty of 20.</p>
   )</code></pre>
 <p><img src="report_files/figure-html/mf-tuning-plot-1.png" alt="Validation RMSE across latent dimensions and regularization penalties." width="100%" /></p>
 </div>
-<div id="comparing-predictions-on-the-test-set" class="section level4">
-<h4>Comparing predictions on the test set</h4>
-<p>We compared MF with three baselines. The first predicts each dish’s
-average score. The second also uses the diner’s visible catalog ratings,
-and the third adds their rankings of the shared dishes (the personalized
-model). A fifth model combines the personalized and MF predictions, with
-weights fitted on the validation diners. Its MF coefficient was
-0.0038.</p>
-<p>On the 3,716 hidden ratings for dishes outside Set A, the Set B-only
-model had an RMSE of 1.119, MF had 1.111 and the personalized model had
-1.102. The hybrid also had an RMSE of 1.102. We kept the personalized
-model for the catalog planner.</p>
-<p>RMSE and mean absolute error (MAE) are in rating points. For the
-other three metrics, we treat a predicted score of at least 3 as a
-predicted like. Sensitivity is the fraction of observed likes the model
-identifies. Specificity is the fraction of observed scores below 3 it
-identifies.</p>
+<div id="model-performance-comparison" class="section level4">
+<h4>Model Performance Comparison</h4>
+<p>The personalized rating model and the hybrid model achieved the
+lowest test RMSE of approximately 1.03 across all dishes. For dishes
+outside Set A, both models achieved an RMSE of approximately 1.10,
+compared with 1.11 for biased ALS, 1.12 for the Set B-only model, and
+1.20 for the dish-mean baseline. Although matrix factorization improved
+prediction accuracy relative to the dish-mean baseline, combining latent
+factors with the personalized rating model provided little additional
+improvement. The estimated coefficient of the matrix factorization
+prediction in the hybrid model was only 0.0038, suggesting that it
+contributed limited additional predictive information. Given its
+comparable predictive performance and simpler structure, we retained the
+personalized rating model as the primary rating prediction approach.</p>
 <pre class="r"><code>read_result(&quot;catalog_mf_comparison.csv&quot;) |&gt;
   filter(split == &quot;Test&quot;) |&gt;
-  mutate(subset = factor(subset, levels = c(&quot;All dishes&quot;, &quot;Shared dishes&quot;, &quot;Outside Set A&quot;))) |&gt;
-  arrange(subset, rmse) |&gt;
-  transmute(
-    `Dish group` = subset, Model = model, RMSE = rating_points(rmse),
-    MAE = rating_points(mae), Accuracy = pct(accuracy),
-    Sensitivity = pct(sensitivity), Specificity = pct(specificity)
+  select(subset, model, rmse) |&gt;
+  pivot_wider(
+    names_from = subset,
+    values_from = rmse
   ) |&gt;
-  knitr::kable(caption = &quot;Five models on 5,000 hidden ratings, including 1,284 for the ten ranked dishes and 3,716 for the other 90.&quot;)</code></pre>
+  select(
+    model,
+    `All dishes`,
+    `Shared dishes`,
+    `Outside Set A`
+  ) |&gt;
+  arrange(`Outside Set A`) |&gt;
+  knitr::kable(
+    digits = 3,
+    col.names = c(
+      &quot;Model&quot;,
+      &quot;All dishes&quot;,
+      &quot;Shared dishes&quot;,
+      &quot;Outside Set A&quot;
+    ),
+    caption = &quot;Test RMSE comparison across five rating prediction models.&quot;
+  )</code></pre>
 <table>
-<caption>Five models on 5,000 hidden ratings, including 1,284 for the
-ten ranked dishes and 3,716 for the other 90.</caption>
-<colgroup>
-<col width="16%" />
-<col width="31%" />
-<col width="6%" />
-<col width="6%" />
-<col width="10%" />
-<col width="13%" />
-<col width="13%" />
-</colgroup>
+<caption>Test RMSE comparison across five rating prediction
+models.</caption>
 <thead>
 <tr class="header">
-<th align="left">Dish group</th>
 <th align="left">Model</th>
-<th align="left">RMSE</th>
-<th align="left">MAE</th>
-<th align="left">Accuracy</th>
-<th align="left">Sensitivity</th>
-<th align="left">Specificity</th>
+<th align="right">All dishes</th>
+<th align="right">Shared dishes</th>
+<th align="right">Outside Set A</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td align="left">All dishes</td>
 <td align="left">Personalized rating</td>
-<td align="left">1.032</td>
-<td align="left">0.809</td>
-<td align="left">67.1%</td>
-<td align="left">52.9%</td>
-<td align="left">88.5%</td>
+<td align="right">1.032</td>
+<td align="right">0.796</td>
+<td align="right">1.102</td>
 </tr>
 <tr class="even">
-<td align="left">All dishes</td>
 <td align="left">Hybrid (Personalized + MF)</td>
-<td align="left">1.032</td>
-<td align="left">0.808</td>
-<td align="left">67.3%</td>
-<td align="left">53.3%</td>
-<td align="left">88.4%</td>
+<td align="right">1.032</td>
+<td align="right">0.795</td>
+<td align="right">1.102</td>
 </tr>
 <tr class="odd">
-<td align="left">All dishes</td>
 <td align="left">MF (Biased ALS)</td>
-<td align="left">1.117</td>
-<td align="left">0.898</td>
-<td align="left">63.5%</td>
-<td align="left">50.0%</td>
-<td align="left">83.8%</td>
+<td align="right">1.117</td>
+<td align="right">1.136</td>
+<td align="right">1.111</td>
 </tr>
 <tr class="even">
-<td align="left">All dishes</td>
 <td align="left">B-only rating</td>
-<td align="left">1.130</td>
-<td align="left">0.910</td>
-<td align="left">62.8%</td>
-<td align="left">49.0%</td>
-<td align="left">83.4%</td>
+<td align="right">1.130</td>
+<td align="right">1.159</td>
+<td align="right">1.119</td>
 </tr>
 <tr class="odd">
-<td align="left">All dishes</td>
 <td align="left">Dish mean</td>
-<td align="left">1.192</td>
-<td align="left">0.974</td>
-<td align="left">58.3%</td>
-<td align="left">43.3%</td>
-<td align="left">80.9%</td>
-</tr>
-<tr class="even">
-<td align="left">Shared dishes</td>
-<td align="left">Hybrid (Personalized + MF)</td>
-<td align="left">0.795</td>
-<td align="left">0.577</td>
-<td align="left">76.0%</td>
-<td align="left">69.5%</td>
-<td align="left">91.9%</td>
-</tr>
-<tr class="odd">
-<td align="left">Shared dishes</td>
-<td align="left">Personalized rating</td>
-<td align="left">0.796</td>
-<td align="left">0.580</td>
-<td align="left">75.9%</td>
-<td align="left">69.4%</td>
-<td align="left">91.9%</td>
-</tr>
-<tr class="even">
-<td align="left">Shared dishes</td>
-<td align="left">MF (Biased ALS)</td>
-<td align="left">1.136</td>
-<td align="left">0.905</td>
-<td align="left">64.8%</td>
-<td align="left">62.3%</td>
-<td align="left">71.0%</td>
-</tr>
-<tr class="odd">
-<td align="left">Shared dishes</td>
-<td align="left">B-only rating</td>
-<td align="left">1.159</td>
-<td align="left">0.931</td>
-<td align="left">61.0%</td>
-<td align="left">58.3%</td>
-<td align="left">67.5%</td>
-</tr>
-<tr class="even">
-<td align="left">Shared dishes</td>
-<td align="left">Dish mean</td>
-<td align="left">1.179</td>
-<td align="left">0.957</td>
-<td align="left">58.4%</td>
-<td align="left">56.9%</td>
-<td align="left">62.1%</td>
-</tr>
-<tr class="odd">
-<td align="left">Outside Set A</td>
-<td align="left">Personalized rating</td>
-<td align="left">1.102</td>
-<td align="left">0.889</td>
-<td align="left">64.1%</td>
-<td align="left">45.7%</td>
-<td align="left">87.7%</td>
-</tr>
-<tr class="even">
-<td align="left">Outside Set A</td>
-<td align="left">Hybrid (Personalized + MF)</td>
-<td align="left">1.102</td>
-<td align="left">0.888</td>
-<td align="left">64.3%</td>
-<td align="left">46.2%</td>
-<td align="left">87.6%</td>
-</tr>
-<tr class="odd">
-<td align="left">Outside Set A</td>
-<td align="left">MF (Biased ALS)</td>
-<td align="left">1.111</td>
-<td align="left">0.895</td>
-<td align="left">63.0%</td>
-<td align="left">44.6%</td>
-<td align="left">86.8%</td>
-</tr>
-<tr class="even">
-<td align="left">Outside Set A</td>
-<td align="left">B-only rating</td>
-<td align="left">1.119</td>
-<td align="left">0.902</td>
-<td align="left">63.4%</td>
-<td align="left">45.0%</td>
-<td align="left">87.1%</td>
-</tr>
-<tr class="odd">
-<td align="left">Outside Set A</td>
-<td align="left">Dish mean</td>
-<td align="left">1.197</td>
-<td align="left">0.980</td>
-<td align="left">58.3%</td>
-<td align="left">37.4%</td>
-<td align="left">85.2%</td>
+<td align="right">1.192</td>
+<td align="right">1.179</td>
+<td align="right">1.197</td>
 </tr>
 </tbody>
 </table>
 </div>
-<div id="estimating-how-many-diners-a-basket-reaches"
-class="section level4">
-<h4>Estimating how many diners a basket reaches</h4>
-<p>A predicted score just below 3 counts as zero when we threshold
-scores. This matters when a dish divides opinion. In the full catalog,
-11 dishes received zero predicted likes <strong>among diners who had
-never rated them</strong>. For example, 28 of the 77 diners who actually
-rated oysters liked them (36.4%). We fitted a logistic regression to the
-same training data and predictors as the personalized model, this time
-estimating the probability of a score of 3 or 4. On the six hidden
-oyster ratings, the mean predicted probability was 32.7% and two diners
-liked oysters. For sea cucumber it was 4.6% across 12 hidden ratings,
-with two observed likes.</p>
-<p>Each test diner received a basket drawn from their own hidden dishes.
-To estimate the chance that they liked at least one dish, we multiplied
-the estimated probabilities of disliking each dish and subtracted the
-product from one. This calculation assumes independent likes within a
-basket given the model predictors. Summing across diners gives the
-expected number covered.</p>
-<p>For baskets of one, two and three dishes, we observed <strong>609,
-828 and 915</strong> diners with at least one like. Thresholding scores
-predicted <strong>343, 558 and 676</strong>. The logistic estimates were
-<strong>600, 829 and 917</strong>. These are checks against held-out
-ratings for the sampled baskets; a particular shared menu can have a
-different mix of tastes.</p>
+<div id="logistic-basket-coverage-calibration" class="section level4">
+<h4>Logistic Basket Coverage Calibration</h4>
+<p>Converting predicted ratings into binary preferences using a hard
+threshold substantially underestimated basket coverage. This approach
+was particularly problematic for less popular dishes, as predicted
+ratings tended to shrink toward average preferences. To address this
+limitation, we fitted a logistic regression model to estimate the
+probability that a respondent would like a particular sushi item. These
+probabilities were then used to estimate expected basket coverage. For a
+basket of three dishes, the observed coverage was 915 out of 1,000 test
+respondents. The hard-threshold approach estimated coverage of only 676
+respondents, whereas the logistic approach estimated approximately 917
+respondents. Similar improvements were observed across basket sizes from
+one to five. The probabilistic approach produced coverage estimates
+substantially closer to the observed values and avoided assigning zero
+predicted preference probabilities to the identified less popular
+dishes.</p>
 <pre class="r"><code>read_result(&quot;catalog_baskets_calibrated.csv&quot;) |&gt;
   mutate(
     across(
@@ -2078,8 +2097,8 @@ different mix of tastes.</p>
     limits = c(0, 1)
   ) +
   labs(
-    title = &quot;Observed and estimated basket coverage&quot;,
-    subtitle = &quot;One basket per test diner at each size&quot;,
+    title = &quot;Basket Coverage Calibration&quot;,
+    subtitle = &quot;Observed and estimated coverage among test respondents&quot;,
     x = &quot;Number of sushi items&quot;,
     y = &quot;Respondent coverage&quot;,
     color = NULL,
@@ -2090,17 +2109,21 @@ different mix of tastes.</p>
     legend.position = &quot;bottom&quot;,
     plot.title = element_text(face = &quot;bold&quot;)
   )</code></pre>
-<p><img src="report_files/figure-html/mf-basket-calibration-1.png" alt="For baskets of one through five dishes, logistic estimates track the observed share of diners with a like. Thresholding predicted scores gives lower coverage at every size." width="100%" /></p>
+<p><img src="report_files/figure-html/mf-calibration-plot-1.png" alt="" width="100%" /></p>
 </div>
-<div id="how-precisely-can-we-compare-the-models"
-class="section level4">
-<h4>How precisely can we compare the models?</h4>
-<p>We resampled the 1,000 test diners 2,000 times, keeping each person’s
-ratings together and comparing both models on the same draw. On the 90
-unranked dishes, MF lowered RMSE by 0.009 points relative to the Set
-B-only model. The personalized model lowered it by another 0.009 points
-relative to MF. Both intervals span zero, so the held-out data leave the
-ordering uncertain.</p>
+<div id="uncertainty-in-model-performance" class="section level4">
+<h4>Uncertainty in Model Performance</h4>
+<p>To assess whether the observed differences in predictive performance
+were statistically meaningful, we conducted a paired respondent-level
+bootstrap with 2,000 repetitions using test ratings outside Set A. The
+RMSE difference between the personalized rating model and biased ALS was
+−0.00869 (95% CI: −0.0185 to 0.00166). The difference between biased ALS
+and the Set B-only model was −0.00858 (95% CI: −0.0176 to 0.000285).
+Both confidence intervals included zero, indicating that neither
+improvement was statistically significant at the 5% level. These
+findings suggest that the additional complexity of matrix factorization
+does not necessarily translate into substantial predictive gains under
+sparse-rating conditions.</p>
 <pre class="r"><code>read_result(&quot;catalog_mf_intervals.csv&quot;) |&gt;
   knitr::kable(
     digits = 5,
@@ -2139,23 +2162,35 @@ intervals.</caption>
 </tbody>
 </table>
 </div>
-<div id="does-an-individual-taste-for-richer-dishes-help"
-class="section level4">
-<h4>Does an individual taste for richer dishes help?</h4>
-<p>We calculated the difference between each diner’s average visible
-scores for rich and light dishes, then added an interaction between this
-difference and the dish’s richness to the personalized model. The fitted
-interaction coefficient was positive (0.0654).</p>
-<p>Among the 166 hidden scores for the 11 dishes with zero
-predicted-only likes, sensitivity rose from 1.9% to 5.6% and RMSE rose
-from 1.148 to 1.152. The flavor term identified a few more likes, with
-little change in how closely the model predicted the scores
-themselves.</p>
+<div id="personal-flavor-preferences" class="section level4">
+<h4>Personal Flavor Preferences</h4>
+<p>We further investigated whether incorporating individual preferences
+for rich versus light sushi could improve rating predictions,
+particularly for less popular dishes outside Set A. A
+respondent-specific flavor preference score was constructed using
+available ratings and interacted with item richness. The estimated
+interaction coefficient was positive (0.0654), suggesting that
+respondents who preferred richer sushi tended to give relatively higher
+ratings to richer items. However, conventional regression significance
+should be interpreted cautiously because multiple ratings were obtained
+from each respondent. Adding flavor preference features did not
+meaningfully reduce test RMSE. For cold dishes outside Set A,
+sensitivity increased from 1.85% to 5.56%, while specificity remained at
+100%. Despite this modest improvement, sensitivity remained low, and the
+extended model did not demonstrate a clear overall predictive advantage.
+We therefore retained the original personalized rating model for its
+simplicity and comparable predictive performance.</p>
 <pre class="r"><code>read_result(&quot;catalog_mf_flavor.csv&quot;) |&gt;
   filter(split == &quot;Test&quot;) |&gt;
-  transmute(subset, model, rmse = rating_points(rmse), mae = rating_points(mae),
-            accuracy = pct(accuracy), sensitivity = pct(sensitivity),
-            specificity = pct(specificity)) |&gt;
+  select(
+    subset,
+    model,
+    rmse,
+    mae,
+    accuracy,
+    sensitivity,
+    specificity
+  ) |&gt;
   knitr::kable(
     digits = 3,
     col.names = c(
@@ -2185,88 +2220,113 @@ features.</caption>
 <tr class="header">
 <th align="left">Subset</th>
 <th align="left">Model</th>
-<th align="left">RMSE</th>
-<th align="left">MAE</th>
-<th align="left">Accuracy</th>
-<th align="left">Sensitivity</th>
-<th align="left">Specificity</th>
+<th align="right">RMSE</th>
+<th align="right">MAE</th>
+<th align="right">Accuracy</th>
+<th align="right">Sensitivity</th>
+<th align="right">Specificity</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td align="left">All dishes</td>
 <td align="left">Personalized rating</td>
-<td align="left">1.032</td>
-<td align="left">0.809</td>
-<td align="left">67.1%</td>
-<td align="left">52.9%</td>
-<td align="left">88.5%</td>
+<td align="right">1.032</td>
+<td align="right">0.809</td>
+<td align="right">0.671</td>
+<td align="right">0.529</td>
+<td align="right">0.885</td>
 </tr>
 <tr class="even">
 <td align="left">Shared dishes</td>
 <td align="left">Personalized rating</td>
-<td align="left">0.796</td>
-<td align="left">0.580</td>
-<td align="left">75.9%</td>
-<td align="left">69.4%</td>
-<td align="left">91.9%</td>
+<td align="right">0.796</td>
+<td align="right">0.580</td>
+<td align="right">0.759</td>
+<td align="right">0.694</td>
+<td align="right">0.919</td>
 </tr>
 <tr class="odd">
 <td align="left">Outside Set A</td>
 <td align="left">Personalized rating</td>
-<td align="left">1.102</td>
-<td align="left">0.889</td>
-<td align="left">64.1%</td>
-<td align="left">45.7%</td>
-<td align="left">87.7%</td>
+<td align="right">1.102</td>
+<td align="right">0.889</td>
+<td align="right">0.641</td>
+<td align="right">0.457</td>
+<td align="right">0.877</td>
 </tr>
 <tr class="even">
 <td align="left">All dishes</td>
 <td align="left">Personalized + Flavor</td>
-<td align="left">1.032</td>
-<td align="left">0.809</td>
-<td align="left">66.9%</td>
-<td align="left">52.3%</td>
-<td align="left">88.7%</td>
+<td align="right">1.032</td>
+<td align="right">0.809</td>
+<td align="right">0.669</td>
+<td align="right">0.523</td>
+<td align="right">0.887</td>
 </tr>
 <tr class="odd">
 <td align="left">Shared dishes</td>
 <td align="left">Personalized + Flavor</td>
-<td align="left">0.799</td>
-<td align="left">0.581</td>
-<td align="left">75.4%</td>
-<td align="left">68.8%</td>
-<td align="left">91.7%</td>
+<td align="right">0.799</td>
+<td align="right">0.581</td>
+<td align="right">0.754</td>
+<td align="right">0.688</td>
+<td align="right">0.917</td>
 </tr>
 <tr class="even">
 <td align="left">Outside Set A</td>
 <td align="left">Personalized + Flavor</td>
-<td align="left">1.101</td>
-<td align="left">0.888</td>
-<td align="left">63.9%</td>
-<td align="left">45.2%</td>
-<td align="left">88.0%</td>
+<td align="right">1.101</td>
+<td align="right">0.888</td>
+<td align="right">0.639</td>
+<td align="right">0.452</td>
+<td align="right">0.880</td>
 </tr>
 <tr class="odd">
 <td align="left">Cold dishes outside Set A</td>
 <td align="left">Personalized rating</td>
-<td align="left">1.148</td>
-<td align="left">0.915</td>
-<td align="left">68.1%</td>
-<td align="left">1.9%</td>
-<td align="left">100.0%</td>
+<td align="right">1.148</td>
+<td align="right">0.915</td>
+<td align="right">0.681</td>
+<td align="right">0.019</td>
+<td align="right">1.000</td>
 </tr>
 <tr class="even">
 <td align="left">Cold dishes outside Set A</td>
 <td align="left">Personalized + Flavor</td>
-<td align="left">1.152</td>
-<td align="left">0.919</td>
-<td align="left">69.3%</td>
-<td align="left">5.6%</td>
-<td align="left">100.0%</td>
+<td align="right">1.152</td>
+<td align="right">0.919</td>
+<td align="right">0.693</td>
+<td align="right">0.056</td>
+<td align="right">1.000</td>
 </tr>
 </tbody>
 </table>
+</div>
+<div id="discussion-and-limitations" class="section level4">
+<h4>Discussion and Limitations</h4>
+<p>Our results highlight the distinction between accurate individual
+rating prediction and accurate group-level menu coverage estimation.
+While matrix factorization captured latent preference patterns, its
+improvement over simpler rating models was limited. Incorporating Set A
+rankings provided useful predictive information, particularly for dishes
+shared between the two datasets. Logistic probability estimation
+substantially improved basket coverage estimates for the evaluated
+baskets compared with hard-threshold classification. This finding
+supports the use of probabilistic preference estimates when evaluating
+menus designed to satisfy diverse groups of diners. Several limitations
+should be acknowledged. First, each respondent rated only 10 of the 100
+available sushi items, making individual preferences difficult to
+estimate reliably. Second, less popular dishes had relatively few
+observed ratings, resulting in greater uncertainty in their predicted
+preferences. Third, probabilistic basket coverage estimates depend on
+assumptions about dependence between preferences for different dishes.
+Finally, the original survey population may not fully represent the
+preferences of our current classmates. Overall, the personalized rating
+model provides a practical balance between predictive performance,
+interpretability, and model complexity, while logistic probability
+estimation offers a promising approach to improving group-level coverage
+estimation.</p>
 </div>
 </div>
 <div id="how-much-of-a-100-dish-menus-reach-can-we-verify"
@@ -2435,20 +2495,18 @@ possible outcomes.</p>
 </div>
 <div id="discussion" class="section level2">
 <h2>7. Discussion</h2>
-<p>With three places on the menu, shrimp, sea eel and fatty tuna gave
-937 of 1,000 held-out diners a top-three choice. The popularity menu
-reached 874. The general menu also performed well across age, gender and
-region. For a class dinner, we would ask everyone to rank a short list
-and use those rankings to compare menus for the people who are actually
-coming. A swap shows how many people gain a favorite and how many lose
-one. <a href="planner.html">Try the ten-dish planner</a></p>
-<p>With 100 dishes, we know less about any one order. A probability
-model came close to the observed number of diners reached by three-dish
-test baskets, yet the ten ratings each person supplied leave
-considerable uncertainty about a single shared order. The catalog
-planner lets a host see how many diners actually rated a menu dish
-highly and how many additional diners the model expects to reach. <a
-href="catalog.html">Explore the 100-dish planner</a></p>
+<p>The three-dish coverage menu gave 63 more of the 1,000 held-out
+survey diners a top-three option. Our classmates may have different
+favorites. Asking everyone to rank a common shortlist would let us
+choose an order using our class’s own preferences and see who would gain
+or lose a favorite in a swap. <a href="planner.html">Ten-dish
+planner</a></p>
+<p>For the larger catalog, the recommended three-dish order changed when
+we chose it using only the training diners. Because each test diner
+rated so few dishes, the recorded scores leave open which menu would
+reach more of them. The planner shows how many people actually rated a
+menu dish 3 or 4 alongside the number the model predicts would also like
+something on the menu. <a href="catalog.html">100-dish planner</a></p>
 </div>
 
 
