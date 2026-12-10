@@ -1,5 +1,6 @@
 ---
-title: "What Should We Order? Optimizing a Sushi Menu for Group Preferences"
+title: "What Should We Order?<br>Optimizing a Sushi Menu for Group Preferences"
+pagetitle: "What Should We Order? Optimizing a Sushi Menu for Group Preferences"
 params:
   screencast_url: ""
 ---
@@ -25,12 +26,27 @@ Suppose you can order two dishes. In a survey of 5,000 diners, fatty tuna and tu
 
 Ordering **shrimp reaches `r two$additional_people` more diners** than ordering tuna. More of tuna's fans already had a favorite on the table.
 
+```{r screencast, echo=FALSE}
+if (nzchar(params$screencast_url)) {
+  htmltools::tagList(
+    htmltools::tags$h2("Watch the menu planner"),
+    htmltools::tags$iframe(src = params$screencast_url, `data-external` = "1", title = "Sushi menu planner demonstration",
+                           style = "width: 100%; aspect-ratio: 16 / 9; border: 0;", allowfullscreen = NA)
+  )
+}
+```
+
 ## Plan an order
 
 Both planners compare menus of one to ten dishes.
 
 - [**Ten dishes everyone ranked.**](planner.html) Pick the dishes you would order and see exactly how many diners get a top-three choice.
 - [**100 dishes in the ratings survey.**](catalog.html) Each diner rated ten dishes. Compare replacements and see how much of each menu's estimated reach comes from recorded likes.
+
+## What we found
+
+- **The three-dish result held up on a separate group.** The coverage menu reached `r heldout$recommended_covered` of 1,000 held-out diners, compared with `r heldout$popular_covered` for the popularity menu.
+- **The larger catalog relies on estimates.** The catalog planner distinguishes diners reached by recorded likes from additional diners reached only by predictions.
 
 <details>
 <summary>How often did two dishes appear in the same top three?</summary>
@@ -47,17 +63,9 @@ pairs |>
 
 </details>
 
-We also chose three dishes using one group of diners and checked the order on another 1,000. Among the ten dishes everyone ranked, the coverage menu gave **`r heldout$recommended_covered` diners** a top-three choice, compared with **`r heldout$popular_covered`** for the popularity menu. In the 100-dish catalog, too many scores were missing to tell which order reached more test diners. The [report](report.html) shows what we could verify in each case.
+See the [full report](report.html) for the survey, validation, and limits of each comparison.
 
-```{r screencast, echo=FALSE}
-if (nzchar(params$screencast_url)) {
-  htmltools::tagList(
-    htmltools::tags$h2("Watch the menu planner"),
-    htmltools::tags$iframe(src = params$screencast_url, `data-external` = "1", title = "Sushi menu planner demonstration",
-                           style = "width: 100%; aspect-ratio: 16 / 9; border: 0;", allowfullscreen = NA)
-  )
-}
-```
 
-Haojian Lin · Ruoqi Wang · Yahan Xue · Zhiquan Chen · Zhuoxuan Li  
+
+Haojian Lin (hl4104) · Ruoqi Wang (rw3228) · Yahan Xue (yx3108) · Zhiquan Chen (zc2961) · Zhuoxuan Li (zl3804)  
 [Project repository](https://github.com/Chenzq2333/p8105_final_sushi){target="_blank" rel="noopener"} · [Toshihiro Kamishima’s SUSHI Preference Data Set](https://www.kamishima.net/sushi/){target="_blank" rel="noopener"}

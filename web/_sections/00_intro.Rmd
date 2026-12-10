@@ -1,0 +1,17 @@
+## 1. Motivation
+
+Imagine ordering sushi for a class dinner with room for only a few dishes. If fatty tuna is already on the table, the next dish matters most to diners who still have no favorite. Regular tuna may be popular on its own, but shrimp could give more of those diners something they would choose. We compare menus that prioritize this additional reach with menus that select dishes by individual popularity.
+
+## 2. Related Work
+
+The closest precedent is [Lu and Boutilier (2011)](https://ijcai.org/proceedings/2011/57), who used the same ten-item sushi rankings to study how to select a limited set of alternatives for a group. [Skowron, Faliszewski, and Lang (2016)](https://www.sciencedirect.com/science/article/pii/S0004370216301096) developed a broader framework for choosing sets of items based on voters' preferences. Our outcome is the share of diners with at least one qualifying dish, counting each diner at most once.
+
+[Kamishima (2003)](https://www.kamishima.net/archive/2003-p-kdd.pdf) used sushi preference orders to study collaborative filtering. [Kamishima and Akaho (2010)](https://www.kamishima.net/archive/2010-p-recsys-print.pdf) used order statistics to convert rankings to scores for model-based collaborative filtering. We use rankings of common dishes as predictors of held-out ratings in the larger catalog.
+
+## 3. Initial Questions & Evolution
+
+1. When everyone ranks the same ten dishes, how much does choosing dishes jointly improve top-three coverage over choosing by popularity, and how does the gain change with menu size?
+2. Does a three-dish menu learned from one group of respondents also reach diners in a held-out group? How does it perform across age, gender, and region?
+3. When each diner scores only ten of 100 dishes, how well can personalized regression and matrix factorization predict hidden ratings?
+4. How does thresholding predicted ratings at three affect coverage, and how closely do estimates based on logistic probabilities match coverage in held-out rated baskets?
+5. How can an interactive planner help users compare menus and tell which results are supported by recorded likes?
