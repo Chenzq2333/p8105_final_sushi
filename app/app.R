@@ -22,6 +22,7 @@ read_table_file = function(name) {
   read_csv(file.path(table_dir, paste0(name, ".csv")), show_col_types = FALSE)
 }
 count_label = scales::label_comma(accuracy = 1)
+expected_label = scales::label_comma(accuracy = 0.1)
 percent_label = scales::label_percent(accuracy = 0.01)
 menu_colours = c("Coverage menu" = "#23596b", "Popularity menu" = "#d97742")
 
@@ -49,7 +50,8 @@ shared_menu_choices = function(pool) {
   bind_rows("Coverage menu" = optimized, "Popularity menu" = popular, .id = "Menu")
 }
 
-# Catalog: observed and liked both index diners by row and dish IDs by column name.
+# The static page and the live planner use the same catalog probabilities and menus.
+source(if (bundled) "data/catalog_search.R" else "../analysis/catalog_search.R", local = TRUE)
 catalog_strategies = c("Coverage menu" = "Joint coverage", "Popularity menu" = "Popularity")
 catalog_menus = planner$menus |>
   mutate(Menu = names(catalog_strategies)[match(strategy, catalog_strategies)])
@@ -57,26 +59,31 @@ catalog_dishes = read_table_file("catalog_items") |> arrange(sushi)
 catalog_names = setNames(catalog_dishes$sushi, catalog_dishes$item_id)
 likes_file = file.path(data_dir, "catalog_likes.rds")
 catalog_likes = if (file.exists(likes_file)) readRDS(likes_file)
+catalog_ready = identical(planner$coverage, "expected") &&
+  all(c("probability", "observed", "rated") %in% names(catalog_likes))
 
 catalog_reach = function(ids) {
+  recorded = rowSums(catalog_likes$observed[, ids, drop = FALSE]) > 0
   list(
-    recorded = rowSums(catalog_likes$observed[, ids, drop = FALSE]) > 0,
-    reached = rowSums(catalog_likes$liked[, ids, drop = FALSE]) > 0
+    recorded = sum(recorded),
+    upper = sum(recorded | rowSums(catalog_likes$rated[, ids, drop = FALSE]) < length(ids)),
+    reached = sum(catalog_reached(catalog_likes$probability, ids))
   )
 }
 
 reach_counts = function(reach) {
-  tibble(Recorded = count_label(sum(reach$recorded)),
-         `Predicted only` = count_label(sum(reach$reached & !reach$recorded)),
-         `Estimated reach` = count_label(sum(reach$reached)))
+  tibble(Recorded = count_label(reach$recorded),
+         `Expected additional` = expected_label(reach$reached - reach$recorded),
+         `Expected reach` = expected_label(reach$reached),
+         `Range allowed by ratings` = paste(count_label(reach$recorded), "to", count_label(reach$upper)))
 }
 
 reach_change = function(before, after) {
-  gained = sum(after$reached & !before$reached)
-  lost = sum(before$reached & !after$reached)
-  net = gained - lost
-  tibble(Gained = count_label(gained), Lost = count_label(lost),
-         `Net change` = paste0(if (net > 0) "+" else "", count_label(net)))
+  change = catalog_change(catalog_likes$probability, before, after)
+  net = round(unname(change["gained"] - change["lost"]), 1)
+  tibble(`Expected gains` = expected_label(change["gained"]),
+         `Expected losses` = expected_label(change["lost"]),
+         `Net change` = paste0(if (net > 0) "+" else "", expected_label(net)))
 }
 
 # Show the two starting menus side by side, with a row for each measure.
@@ -113,7 +120,7 @@ catalog_planner = tagList(
       radioButtons("catalog_strategy", "Start with", choices = catalog_strategies),
       h3("Swap a dish"),
       selectInput("catalog_out", "Take out", choices = NULL),
-      checkboxInput("catalog_rank", "Rank replacements by estimated reach", value = FALSE),
+      checkboxInput("catalog_rank", "Rank replacements by expected reach", value = FALSE),
       selectInput("catalog_in", "Put in (type to search)", choices = NULL),
       div(class = "swap-preview", role = "status", `aria-atomic` = "true",
           uiOutput("catalog_preview")),
@@ -125,19 +132,21 @@ catalog_planner = tagList(
     mainPanel(
       h3("Your current order"),
       uiOutput("catalog_current"),
-      p("A recorded like is a rating of 3 or 4 for at least one menu dish.
-        Predicted only counts additional diners whose predicted rating for an unrated menu dish is at least 3."),
+      p("Recorded counts diners who gave at least one dish a 3 or 4. For everyone else,
+        we add the estimated probability of liking at least one dish to get the expected additional count.
+        The calculation treats likes for different dishes as independent given what the model knows about each diner."),
       tags$details(class = "menu-comparison",
         tags$summary("Compare the two starting menus"),
-        p("The popularity menu takes the dishes with the most estimated likes.
-          The coverage menu looks for a combination that reaches as many different diners as possible."),
+        p("Both menus and every swap use the same fitted probabilities for unrated dishes.
+          The popularity menu takes the dishes with the most expected likes.
+          The coverage menu looks for the combination with the highest expected number of diners who like at least one dish."),
         div(class = "table-responsive", tableOutput("catalog_baselines")),
         textOutput("catalog_method"),
         p("The price index adds the survey’s relative price for each dish. Ingredient filters use the survey’s classifications."),
         h4("Your current order compared with each starting menu"),
         div(class = "table-responsive", tableOutput("catalog_changes"))
       ),
-      h3("Estimated reach by menu size"),
+      h3("Expected reach by menu size"),
       plotOutput("catalog_curve", height = "280px")
     )
   )
@@ -176,7 +185,7 @@ shared_planner = tagList(
 live_planner = tags$main(id = "sushi-live-planner", class = "container",
   h1("Sushi menu planner"),
   tabsetPanel(
-    tabPanel("100-dish catalog", if (is.null(catalog_likes)) {
+    tabPanel("100-dish catalog", if (!catalog_ready) {
       tagList(
         h3("Build the catalog planner"),
         p("Run ", code('source("rebuild.R")'), " in RStudio from the project folder,
@@ -265,14 +274,13 @@ server = function(input, output, session) {
     remove = input$catalog_out
     if (!isTruthy(remove) || !remove %in% ids) return(character())
 
-    # Only diners outside the retained dishes' reach can be added by a replacement.
+    # Each candidate can add a diner only when all retained dishes miss that diner.
     retained = setdiff(ids, remove)
-    covered = rowSums(catalog_likes$liked[, retained, drop = FALSE]) > 0
-    added = colSums(catalog_likes$liked[!covered, available, drop = FALSE])
-    delta = sum(covered) + added - sum(current_reach()$reached)
+    retained_reach = catalog_reached(catalog_likes$probability, retained)
+    added = drop(crossprod(1 - retained_reach, catalog_likes$probability[, available, drop = FALSE]))
+    delta = sum(retained_reach) + added - current_reach()$reached
     ranked = order(-added, catalog_names[available], method = "radix")
-    labels = sprintf("%s (%+d %s)", catalog_names[available], as.integer(delta),
-                     ifelse(abs(delta) == 1, "diner", "diners"))
+    labels = sprintf("%s (%+.1f expected diners)", catalog_names[available], round(delta, 1))
     setNames(available[ranked], labels[ranked])
   })
   observeEvent(replacement_options(), {
@@ -303,13 +311,13 @@ server = function(input, output, session) {
     pair = catalog_baselines()
     ids = str_split(pair$item_ids, " ")
     reach = map(ids, catalog_reach)
-    exclusive = c(sum(reach[[1]]$reached & !reach[[2]]$reached),
-                  sum(reach[[2]]$reached & !reach[[1]]$reached))
+    exclusives = catalog_change(catalog_likes$probability, ids[[1]], ids[[2]])
     tibble(Menu = pair$Menu,
            Dishes = map_chr(ids, function(x) str_c(catalog_names[x], collapse = ", ")),
            `Total price index` = map_chr(ids, price_label)) |>
       bind_cols(map_dfr(reach, reach_counts)) |>
-      mutate(`Reached only by this menu` = count_label(exclusive)) |> compare_columns()
+      mutate(`Expected to like this menu only` = expected_label(exclusives[c("lost", "gained")])) |>
+      compare_columns()
   }, striped = TRUE)
   output$catalog_method = renderText({
     joint = filter(catalog_baselines(), strategy == "Joint coverage")
@@ -317,37 +325,40 @@ server = function(input, output, session) {
     result = if (joint$method == "Exhaustive search") {
       "The search compared every menu of this size."
     } else if (joint$exact) {
-      "The search verified that this menu reaches the maximum possible number of diners."
+      "The search verified the maximum expected reach under the fitted model."
     } else {
-      "This is the best coverage menu found by adding dishes and checking single-dish swaps."
+      "No single-dish swap improves this menu's expected reach. A different combination could reach more diners."
     }
     paste(pool_n, "dishes meet the ingredient filters.", result)
   })
   output$catalog_current = renderUI({
     reach = current_reach()
-    counts = c(sum(reach$recorded), sum(reach$reached & !reach$recorded), sum(!reach$reached))
-    total = length(reach$reached)
+    total = nrow(catalog_likes$probability)
+    counts = c(reach$recorded, reach$reached - reach$recorded, total - reach$reached)
     segment_classes = c("reach-recorded", "reach-predicted", "reach-outside")
-    labels = c("Recorded", "Predicted only", "Outside estimated reach")
+    labels = c("Recorded", "Expected additional", "Expected outside reach")
+    values = c(count_label(counts[1]), expected_label(counts[2:3]))
     tagList(
       p(str_c(catalog_names[current_ids()], collapse = ", ")),
-      p(class = "reach-total", strong(count_label(sum(reach$reached))), " of ",
-        count_label(total), " diners reached (estimated)"),
+      p(class = "reach-total", strong(expected_label(reach$reached)), " of ",
+        count_label(total), " diners expected to like at least one dish"),
       div(class = "reach-bar", `aria-hidden` = "true",
         map2(segment_classes, counts, function(style_class, n) {
           span(class = style_class, style = sprintf("width: %.4f%%", 100 * n / total))
         })),
       div(class = "reach-key", map(seq_along(counts), function(i) {
         span(tags$i(class = segment_classes[i], `aria-hidden` = "true"),
-             labels[i], strong(count_label(counts[i])))
+             labels[i], strong(values[i]))
       })),
+      p("Given the recorded ratings, ", strong(reach_counts(reach)$`Range allowed by ratings`),
+        " diners could like at least one menu dish."),
       p("Total price index ", strong(price_label(current_ids())))
     )
   })
   output$catalog_changes = renderTable({
     baselines = catalog_baselines()
     changes = str_split(baselines$item_ids, " ") |>
-      map(function(ids) reach_change(catalog_reach(ids), current_reach())) |>
+      map(function(ids) reach_change(ids, current_ids())) |>
       list_rbind()
     tibble(`Compared with` = baselines$Menu) |> bind_cols(changes)
   }, striped = TRUE)
@@ -356,21 +367,22 @@ server = function(input, output, session) {
     if (is.null(revised)) return(p("Choose a dish to take out and a replacement to see the estimated change."))
     before = current_reach()
     after = catalog_reach(revised)
-    change = reach_change(before, after)
+    change = reach_change(current_ids(), revised)
     counts = reach_counts(after)
     tagList(
       p(strong("Swap preview")),
-      p("Estimated reach ", count_label(sum(before$reached)), " → ", strong(counts$`Estimated reach`)),
-      p("Net ", strong(change$`Net change`), " · ", change$Gained, " gained · ", change$Lost, " lost"),
-      tags$small(counts$Recorded, " recorded · ", counts$`Predicted only`, " predicted only")
+      p("Expected reach ", expected_label(before$reached), " → ", strong(counts$`Expected reach`)),
+      p("Expected gains ", change$`Expected gains`, " · losses ", change$`Expected losses`,
+        " · net ", strong(change$`Net change`)),
+      tags$small(counts$Recorded, " recorded · ", counts$`Expected additional`, " expected additional")
     )
   })
   output$catalog_curve = renderPlot({
     reach = current_reach()$reached
     menu_reach_plot(rename(catalog_curve(), reach = covered),
-                    tibble(size = length(current_ids()), reach = sum(reach)), 1:10,
-                    "Estimated diners reached", count_label, length(reach))
-  }, alt = "The curves show estimated reach by menu size. The diamond marks your current order.")
+                    tibble(size = length(current_ids()), reach = reach), 1:10,
+                    "Expected diners reached", count_label, nrow(catalog_likes$probability))
+  }, alt = "The curves show expected reach by menu size. The diamond marks your current order.")
 
   # Shared rankings: an edited order can be any subset of the ten dishes.
   shared_pool = reactive(intersect(shared_dishes$item_id, planner$eligible[[pool_key(input$shared_exclude)]]))

@@ -6,6 +6,7 @@
   const remove = byId("remove");
   const add = byId("add");
   const count = (n) => n.toLocaleString("en-US");
+  const expected = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dishList = (ids) => ids.map((id) => names[id]).join(", ");
 
   function menu(name) {
@@ -16,10 +17,11 @@
     const pair = Array.from(strategy.options, (option) => menu(option.value));
     const rows = [
       ["Dishes", (entry) => dishList(entry.ids)],
-      ["Estimated reach", (entry) => count(entry.reach)],
+      ["Expected reach", (entry) => expected(entry.reach)],
       ["Recorded", (entry) => count(entry.recorded)],
-      ["Predicted only", (entry) => count(entry.reach - entry.recorded)],
-      ["Reached by this menu only", (entry) => count(entry.exclusive)]
+      ["Expected additional", (entry) => expected(entry.reach - entry.recorded)],
+      ["Range allowed by ratings", (entry) => count(entry.recorded) + " to " + count(entry.upper)],
+      ["Expected to like this menu only", (entry) => expected(entry.exclusive)]
     ];
     const table = byId("baselines");
     table.replaceChildren();
@@ -39,16 +41,16 @@
 
   function showSwap() {
     const start = menu(strategy.value);
-    const [incoming, recorded, gained, lost] = replacements().find(([id]) => id === Number(add.value));
+    const [incoming, recorded, upper, reach, gained, lost] = replacements().find(([id]) => id === Number(add.value));
     const net = gained - lost;
-    const reach = start.reach + net;
     byId("order").textContent = dishList(start.ids.map((id) => id === Number(remove.value) ? incoming : id));
-    byId("reach").textContent = count(reach);
+    byId("reach").textContent = expected(reach);
     byId("recorded").textContent = count(recorded);
-    byId("predicted").textContent = count(reach - recorded);
-    byId("gained").textContent = count(gained);
-    byId("lost").textContent = count(lost);
-    byId("net").textContent = (net > 0 ? "+" : "") + count(net);
+    byId("predicted").textContent = expected(reach - recorded);
+    byId("range").textContent = count(recorded) + " to " + count(upper);
+    byId("gained").textContent = expected(gained);
+    byId("lost").textContent = expected(lost);
+    byId("net").textContent = Math.abs(net) < 0.05 ? "0.0" : (net > 0 ? "+" : "") + expected(net);
   }
 
   function loadReplacements() {

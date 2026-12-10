@@ -221,16 +221,6 @@ eda_major_summary <- eda_item_features |>
   ) |>
   arrange(major_label)
 
-# Check the summary
-print(eda_major_summary)
-
-# Save the summary table
-write_csv(
-  eda_major_summary,
-  "results/tables/eda_major_summary.csv"
-)
-
-
 # 8. Minor-category summary -----------------------------------
 
 eda_minor_summary <- eda_item_features |>
@@ -268,9 +258,6 @@ write_csv(
   file.path(results_dir, "eda_minor_summary.csv")
 )
 
-
-
-
 # 10. Quality checks -----------------------------------------------
 
 expected_rating_counts <- c(
@@ -306,37 +293,3 @@ stopifnot(
       eda_item_features$like_share <= 1
   )
 )
-
-message("All EDA quality checks passed.")
-
-
-
-
-# 11. Print a short completion message -------------------------
-
-message("EDA tables successfully generated.")
-
-message(
-  "Pooled positive-rating share: ",
-  scales::percent(pooled_like_share, accuracy = 0.01)
-)
-
-message(
-  "Mean item-level like share: ",
-  scales::percent(
-    mean(eda_item_features$like_share),
-    accuracy = 0.01
-  )
-)
-
-message(
-  "Correlation between shop_freq and n_ratings: ",
-  round(
-    cor(
-      eda_item_features$shop_freq,
-      eda_item_features$n_ratings
-    ),
-    4
-  )
-)
-

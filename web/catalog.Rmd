@@ -10,13 +10,11 @@ items = read_result("catalog_items.csv") |> select(item_id, sushi)
 menus = read_result("catalog_menus.csv") |>
   mutate(Menu = recode(strategy, `Joint coverage` = "Coverage menu", Popularity = "Popularity menu"))
 turnover = read_result("catalog_turnover.csv")
-# Each replacement stores its incoming ID, recorded reach, diners gained, and diners lost.
-# The starting reach plus gained minus lost gives the new estimated reach.
 swap_options = read_result("catalog_swaps.csv") |>
   filter(remove_id != add_id) |>
   left_join(items, by = c("add_id" = "item_id")) |>
   arrange(desc(gained - lost), sushi) |>
-  summarize(options = list(as.matrix(pick(add_id, observed, gained, lost))),
+  summarize(options = list(as.matrix(pick(add_id, observed, upper, covered, gained, lost))),
             .by = c(strategy, size, remove_id)) |>
   nest(swaps = c(remove_id, options))
 
@@ -25,16 +23,16 @@ starting_menus = menus |>
   left_join(swap_options, by = c("strategy", "size")) |>
   transmute(size, name = Menu,
             ids = map(str_split(item_ids, " "), ~ as.list(as.integer(.x))),
-            recorded = observed, reach = covered,
+            recorded = observed, upper, reach = covered,
             exclusive = if_else(strategy == "Joint coverage", joint_only, popular_only),
             swaps)
 catalog = list(names = set_names(as.list(items$sushi), items$item_id), menus = starting_menus)
 number = scales::label_comma(accuracy = 1)
 ```
 
-Each of the 5,000 diners rated ten of the 100 dishes. A rating of 3 or 4 out of 4 counts as a like. We kept the recorded ratings and predicted each diner's scores for the other 90 dishes. The **popularity menu** takes the dishes with the most estimated likes. The **coverage menu** looks for a combination that gives more diners at least one dish they like.
+Each of the 5,000 diners rated ten of the 100 dishes. A rating of 3 or 4 out of 4 counts as a like. For unrated dishes, every menu and swap uses the same fitted probabilities. The **popularity menu** takes the dishes with the most expected likes individually. The **coverage menu** looks for a combination with the highest expected number of diners who like at least one dish.
 
-**Recorded** counts diners with a recorded like on the menu. **Predicted only** counts additional diners who have a predicted like for an unrated dish on the menu. Together they make up the menu's **estimated reach**.
+**Recorded** counts diners who gave at least one menu dish a 3 or 4. For everyone else, we add up their probabilities of liking at least one menu dish. This **expected additional** count can be fractional. We combine each diner's probabilities assuming their likes for different dishes are independent given what the model knows about them. The **range allowed by ratings** runs from the recorded count to the number who could still like a dish given their missing ratings.
 
 ## Compare two starting menus
 
@@ -55,7 +53,7 @@ Each of the 5,000 diners rated ten of the 100 dishes. A rating of 3 or 4 out of 
 
 ## Swap one dish
 
-Choose a starting menu, take out one of its dishes, and see who would gain their first liked dish or lose their last one. The replacement list starts with the dishes that would reach the most diners.
+Choose a dish to take out and a replacement. The preview estimates how many diners would gain their first liked dish or lose their last one. Replacements are ranked by expected reach.
 
 ```{=html}
 <div class="order-controls">
@@ -76,35 +74,36 @@ Choose a starting menu, take out one of its dishes, and see who would gain their
 
 <div class="order-result" aria-live="polite" aria-atomic="true">
 <p><strong>Menu after the swap</strong><br><span id="catalog-order"></span></p>
-<p><strong>Estimated reach</strong> <span id="catalog-reach"></span> of 5,000 diners (<span id="catalog-recorded"></span> recorded, <span id="catalog-predicted"></span> predicted only).</p>
-<p><strong>Change from the starting menu</strong><br>Gained <span id="catalog-gained"></span> · Lost <span id="catalog-lost"></span> · Net <span id="catalog-net"></span></p>
+<p><strong>Expected reach</strong> <span id="catalog-reach"></span> of 5,000 diners (<span id="catalog-recorded"></span> recorded, <span id="catalog-predicted"></span> expected additional).</p>
+<p><strong>Range allowed by ratings</strong> <span id="catalog-range"></span> diners.</p>
+<p><strong>Expected change from the starting menu</strong><br>Gained <span id="catalog-gained"></span> · Lost <span id="catalog-lost"></span> · Net <span id="catalog-net"></span></p>
 </div>
 
 <noscript>Enable JavaScript to choose a menu and compare swaps.</noscript>
 
 ```{r catalog-planner, results='asis'}
 cat('<script type="application/json" id="catalog-data">',
-    jsonlite::toJSON(catalog, auto_unbox = TRUE),
+    jsonlite::toJSON(catalog, auto_unbox = TRUE, digits = 8),
     '</script>\n<script src="catalog-planner.js"></script>\n', sep = "")
 ```
 
-## How does estimated reach change with menu size?
+## How does expected reach change with menu size?
 
-Both menus start with mildly fatty tuna. The coverage menu reaches more diners at every larger size under the model. We verified the highest possible estimated reach for sizes one through three and eight through ten. At sizes four through seven, no single swap improves the coverage menu. A different combination could still reach more diners.
+For one, two or three dishes, we compared every possible menu. For four to ten dishes, the coverage menu starts from a smaller menu or the popularity menu and improves it by checking single-dish swaps. The chart shows the expected number of diners who like at least one dish under each strategy.
 
-```{r catalog-coverage, fig.width=7, fig.height=3.8, out.width="100%", fig.alt="Both menus start at an estimated 4,317 diners. At ten dishes the coverage menu reaches an estimated 4,995 diners, compared with 4,902 for the popularity menu."}
+```{r catalog-coverage, fig.width=7, fig.height=3.8, out.width="100%", fig.alt="Expected number of diners who like at least one dish in the coverage and popularity menus, for menus of one to ten dishes."}
 menus |>
   ggplot(aes(size, covered, color = Menu, linetype = Menu)) +
   geom_line(linewidth = 1) +
   geom_point(size = 2) +
   scale_x_continuous(breaks = 1:10) +
   scale_y_continuous(labels = number) +
-  scale_color_viridis_d(end = 0.65) +
-  labs(x = "Number of dishes", y = "Estimated diners reached") +
+  scale_color_manual(values = c("Coverage menu" = "#23596b", "Popularity menu" = "#d97742")) +
+  labs(x = "Number of dishes", y = "Expected diners reached") +
   theme_minimal(base_size = 13) +
   theme(legend.position = "bottom", legend.title = element_blank())
 ```
 
 To make consecutive swaps, open the [live planner](live.html).
 
-[Explore the ten ranked dishes](planner.html) · [How we checked the predictions](report.html)
+[Explore the ten ranked dishes](planner.html) · [How we checked the predictions](report.html#shared-menu-test) · [How ingredient preferences affect the three-dish menu](report.html#ingredient-dependence)

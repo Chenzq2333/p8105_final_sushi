@@ -1,432 +1,91 @@
 ```{r eda-setup, include=FALSE}
 if (!exists("read_result")) {
-  library(tidyverse)
-  library(knitr)
-  library(scales)
-
-  theme_set(
-    theme_minimal(base_size = 12) +
-      theme(
-        plot.title = element_text(face = "bold"),
-        plot.title.position = "plot",
-        axis.title = element_text(face = "bold"),
-        legend.position = "bottom"
-      )
-  )
-
-  table_candidates <- c(
-    "results/tables",
-    "../results/tables",
-    "../../results/tables"
-  )
-
-  table_dir <- table_candidates[
-    dir.exists(table_candidates)
-  ][1]
-
-  if (is.na(table_dir)) {
-    stop("Cannot locate results/tables.")
-  }
-
-  read_result <- function(filename) {
-    read_csv(
-      file.path(table_dir, filename),
-      show_col_types = FALSE
-    )
-  }
+  source(if (file.exists("report_setup.R")) "report_setup.R" else "_sections/report_setup.R",
+         local = TRUE)
 }
-
-# Read pre-computed EDA tables
-
 rating_dist <- read_result("eda_rating_dist.csv")
+item_features <- read_result("eda_item_features.csv")
 
-item_features <- read_result(
-  "eda_item_features.csv"
-)
-
-major_summary <- read_result(
-  "eda_major_summary.csv"
-)
-
-minor_summary <- read_result(
-  "eda_minor_summary.csv"
-)
-
-# Summary statistics used in the text and figures
-
-pooled_share <- sum(
-  rating_dist$n_ratings[
-    rating_dist$rating >= 3
-  ]
-) / sum(rating_dist$n_ratings)
-
-mean_item_share <- mean(
-  item_features$like_share
-)
-
-exposure_cor <- cor(
-  item_features$shop_freq,
-  item_features$n_ratings
-)
-
-min_ratings <- min(item_features$n_ratings)
-median_ratings <- median(item_features$n_ratings)
-max_ratings <- max(item_features$n_ratings)
-
-price_cor <- cor(
-  item_features$price,
-  item_features$like_share
-)
-
-heaviness_cor <- cor(
-  item_features$heaviness,
-  item_features$like_share
-)
-
-# Project color palette
-
-eda_dark <- "#23596b"
-eda_blue <- "#34758a"
-eda_orange <- "#d97742"
-eda_grey <- "#8a9ba3"
+pooled_share <- sum(rating_dist$n_ratings[rating_dist$is_like]) / sum(rating_dist$n_ratings)
+mean_item_share <- mean(item_features$like_share)
+exposure_cor <- cor(item_features$shop_freq, item_features$n_ratings)
+price_cor <- cor(item_features$price, item_features$like_share)
+heaviness_cor <- cor(item_features$heaviness, item_features$like_share)
 ```
 
-## Data
+### Which dishes did diners get to rate?
 
-The SUSHI Preference Data Set contains preference information collected using both ranking and rating methods. The dataset also provides respondent characteristics and item-level sushi attributes. The original survey includes 5,000 respondents and 100 sushi items.
+Zero is a recorded dislike. The histogram omits the survey’s missing-value code (−1). Of the recorded scores, **`r pct(pooled_share)`** were 3 or 4. If we calculate the share of likes for each dish first and give all 100 dishes equal weight, the average falls to **`r pct(mean_item_share)`**. Frequently surveyed dishes contribute more to the first figure. A dish can therefore accumulate many positive ratings both because diners like it and because more diners were asked about it.
 
-For this analysis, we use the cleaned respondent-level rating data, item-level sushi attributes, and the original item metadata.
-
-Each observed rating ranges from 0 to 4, where 0 represents the lowest observed preference and 4 represents the highest observed preference. The value -1 in the original scoring data indicates an unrated item and is excluded from the rating summaries.
-
-The Set B rating data contain 50,000 observed ratings: each respondent rated 10 assigned sushi items out of the 100-item catalog. Therefore, the item-level number of ratings varies substantially across sushi items.
-
-### Item attributes
-
-The original sushi attribute file contains several categorical and numeric variables.
-
-| Variable | Description |
-|:--|:--|
-| `style` | Sushi style: Roll or Other |
-| `major` | Major category: Seafood or Non-seafood |
-| `minor` | Ingredient subcategory, coded 0–11 |
-| `heaviness` | Taste richness, from 0 (Rich/Oily) to 4 (Light/Refreshing) |
-| `eat_freq` | Respondents' eating frequency category |
-| `price` | Normalized price |
-| `shop_freq` | Frequency with which sushi is supplied by shops |
-
-The original `minor` variable is retained as a numeric category code. We do not assign ingredient names to these codes without a verified codebook mapping.
-
-## Exploratory Analysis
-
-### 1. Rating distribution and two definitions of average popularity
-
-```{r eda-rating-dist, fig.alt="Bar chart showing the distribution of 50,000 sushi ratings from 0 to 4, with ratings of 3 and 4 highlighted."}
-ggplot(
-  rating_dist,
-  aes(
-    x = factor(rating),
-    y = n_ratings,
-    fill = is_like
-  )
-) +
-  geom_col(width = 0.7) +
-  geom_text(
-    aes(label = comma(n_ratings)),
-    vjust = -0.35,
-    size = 3.5
-  ) +
-  scale_fill_manual(
-    values = c(
-      "FALSE" = eda_grey,
-      "TRUE" = eda_blue
-    ),
-    labels = c(
-      "FALSE" = "Rating 0–2",
-      "TRUE" = "Rating 3–4"
-    )
-  ) +
-  scale_y_continuous(
-    labels = comma,
-    expand = expansion(mult = c(0, 0.12))
-  ) +
-  labs(
-    title = "Distribution of 50,000 Observed Ratings",
-    x = "Rating",
-    y = "Number of ratings",
-    fill = "Rating group"
-  )
+```{r eda-rating-dist, fig.alt="Number of ratings at each score from zero to four, with scores of three and four highlighted."}
+ggplot(rating_dist, aes(x = factor(rating), y = n_ratings, fill = is_like)) +
+  geom_col(width = 0.7, show.legend = FALSE) +
+  geom_text(aes(label = number(n_ratings)), vjust = -0.35, size = 3.5) +
+  scale_fill_manual(values = c("FALSE" = "#8a9ba3", "TRUE" = "#34758a")) +
+  scale_y_continuous(labels = number, expand = expansion(mult = c(0, 0.12))) +
+  labs(x = "Rating", y = "Number of ratings")
 ```
 
-The pooled positive-rating share is **`r percent(pooled_share, accuracy = 0.01)`**. This quantity is calculated by dividing the total number of ratings equal to 3 or 4 by all 50,000 observed ratings.
+Each diner rated 10 of 100 dishes, leaving 90% of all possible scores unobserved. Common dishes had a higher chance of appearing on the questionnaire. Each dot below is a dish. Counts range from **`r number(min(item_features$n_ratings))` to `r number(max(item_features$n_ratings))`** ratings per dish (median `r number(median(item_features$n_ratings))`), and the correlation with shop supply frequency is `r round(exposure_cor, 3)`. The rarely assigned dishes give us fewer diners from whom to estimate preferences.
 
-In contrast, the mean item-level like share is **`r percent(mean_item_share, accuracy = 0.01)`**. It is calculated by first computing the positive-rating proportion separately for each of the 100 sushi items, and then taking the unweighted average of these 100 proportions.
-
-These two quantities differ because sushi items receive very different numbers of ratings. The pooled share gives every individual rating equal weight, so frequently rated items contribute more observations. The mean item-level share gives every sushi item equal weight, regardless of how many ratings it receives.
-
-The pooled share therefore describes the probability that a randomly selected observed rating is positive, whereas the item-level average describes the average observed popularity across the 100 sushi items.
-
-```{r eda-share-comparison}
-share_comparison <- tibble(
-  Measure = c(
-    "Pooled positive-rating share",
-    "Mean item-level like share"
-  ),
-  Estimate = c(
-    percent(pooled_share, accuracy = 0.01),
-    percent(mean_item_share, accuracy = 0.01)
-  ),
-  Weighting = c(
-    "Each observed rating receives equal weight",
-    "Each sushi item receives equal weight"
-  )
-)
-
-knitr::kable(
-  share_comparison,
-  caption = "Comparison of two positive-rating summaries"
-)
+```{r eda-exposure-bias, fig.alt="Rating counts rise with shop supply frequency for the 100 dishes."}
+ggplot(item_features, aes(x = shop_freq, y = n_ratings)) +
+  geom_point(color = "#34758a", alpha = 0.8, size = 2.5) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#d97742", linewidth = 1) +
+  annotate("text", x = 0, y = max(item_features$n_ratings), hjust = 0, vjust = 1,
+           label = sprintf("r = %.3f\nMin %s · Median %s · Max %s",
+                           exposure_cor, number(min(item_features$n_ratings)),
+                           number(median(item_features$n_ratings)), number(max(item_features$n_ratings))),
+           size = 3.3, color = "#33434a") +
+  scale_y_continuous(labels = number) +
+  labs(x = "Shop supply frequency (0–1)", y = "Number of ratings")
 ```
 
-### 2. Exposure bias: shop frequency and number of ratings
+<details>
+<summary>How does the popularity ranking change for less frequently served dishes?</summary>
 
-```{r eda-exposure-bias, fig.alt="Scatterplot of shop supply frequency against number of ratings for 100 sushi items, with a fitted linear trend."}
-ggplot(
-  item_features,
-  aes(
-    x = shop_freq,
-    y = n_ratings
-  )
-) +
-  geom_point(
-    color = eda_blue,
-    alpha = 0.8,
-    size = 2.5
-  ) +
-  geom_smooth(
-    method = "lm",
-    se = FALSE,
-    color = eda_orange,
-    linewidth = 1
-  ) +
-  annotate(
-    "label",
-    x = min(item_features$shop_freq) +
-      0.03 * diff(range(item_features$shop_freq)),
-    y = max(item_features$n_ratings) * 0.95,
-    hjust = 0,
-    label = paste0(
-      "r = ", round(exposure_cor, 3),
-      "\nMin = ", comma(min_ratings),
-      "\nMedian = ", comma(median_ratings),
-      "\nMax = ", comma(max_ratings)
-    ),
-    size = 3.5
-  ) +
-  scale_y_continuous(
-    labels = comma
-  ) +
-  labs(
-    title = "Shop Supply Frequency and Rating Exposure",
-    x = "Shop supply frequency",
-    y = "Number of observed ratings"
-  )
+We compared total recorded likes with a smoothed like share. The latter adds the equivalent of 30 ratings at the overall like rate before ranking the dishes, so one or two additional likes have less influence on a dish with few ratings. Prawn and soy-marinated tuna stand out under this comparison.
+
+```{r eda-smoothed-examples}
+item_features |>
+  filter(item_id %in% c(79, 76)) |>
+  arrange(eb_like_rank) |>
+  transmute(Dish = sushi, Ratings = n_ratings,
+            `Observed like share` = pct(like_share), `Smoothed share` = pct(eb_like_share),
+            `Rank by total likes` = raw_like_rank, `Rank by smoothed share` = eb_like_rank) |>
+  knitr::kable()
 ```
 
-The number of ratings ranges from **`r comma(min_ratings)`** to **`r comma(max_ratings)`**, with a median of **`r comma(median_ratings)`** per item.
+</details>
 
-The correlation between shop supply frequency and the number of ratings is **`r round(exposure_cor, 3)`**. This strong positive association indicates that sushi items supplied more frequently by shops tend to receive more ratings.
+### How do flavor and price vary across dishes?
 
-Because each respondent rated only 10 of the 100 sushi items, approximately 90% of the respondent-item combinations are unobserved. This missingness is not completely random (MCAR): item exposure is related to shop supply frequency. Consequently, raw item-level popularity estimates should be interpreted in the context of unequal exposure.
+Each point below shows the share of a dish's raters who liked it. Richer dishes tended to have higher like shares (correlation with the rich-to-light scale, `r round(heaviness_cor, 2)`), as did more expensive dishes (correlation with relative price, `r round(price_cor, 2)`). These features describe individual dishes. To tell whether shrimp adds anything to a menu that already includes fatty tuna, we need to see whose favorites the two dishes share.
 
-### 3. Sushi flavor and price profile
+```{r eda-flavor-profile, fig.width=8, fig.height=4.5, fig.alt="Observed like share by flavor, from rich to light. Color gives relative price. Both fatty tuna dishes, tuna, shrimp, sea eel, sea urchin, salmon roe and cucumber roll are labelled."}
+# Place the two overlapping tuna labels on opposite sides of their points.
+label_items <- tribble(
+  ~sushi, ~label_x, ~label_y,
+  "Fatty Tuna", 0.40, 0.93,
+  "Mildly Fatty Tuna", 1.03, 0.98,
+  "Sea Urchin", 0.47, 0.56,
+  "Salmon Roe", 1.55, 0.63,
+  "Tuna", 1.95, 0.87,
+  "Shrimp", 2.97, 0.83,
+  "Sea Eel", 0.64, 0.77,
+  "Cucumber Roll", 3.59, 0.49
+) |>
+  left_join(item_features, by = "sushi")
 
-```{r eda-flavor-profile, fig.alt="Scatterplot of sushi heaviness against observed item-level like share, with point color representing normalized price."}
-label_items <- item_features |>
-  filter(
-    str_detect(
-      str_to_lower(sushi),
-      "fatty tuna|sea urchin|salmon roe|tuna|shrimp|sea eel|cucumber roll"
-    )
-  )
-
-ggplot(
-  item_features,
-  aes(
-    x = heaviness,
-    y = like_share,
-    color = price
-  )
-) +
-  geom_point(
-    size = 2.5,
-    alpha = 0.85
-  ) +
-  geom_text(
-    data = label_items,
-    aes(label = sushi),
-    color = "black",
-    size = 2.8,
-    check_overlap = TRUE,
-    nudge_y = 0.025,
-    show.legend = FALSE
-  ) +
-  scale_color_gradient(
-    low = eda_blue,
-    high = eda_orange,
-    name = "Normalized price"
-  ) +
-  scale_x_continuous(
-    breaks = 0:4,
-    labels = c(
-      "0\nRich/Oily",
-      "1",
-      "2",
-      "3",
-      "4\nLight/Refreshing"
-    )
-  ) +
-  scale_y_continuous(
-    labels = percent_format()
-  ) +
-  labs(
-    title = "Sushi Flavor, Price, and Observed Popularity",
-    x = "Heaviness",
-    y = "Observed item-level like share"
-  )
+ggplot(item_features, aes(x = heaviness, y = like_share, color = price)) +
+  geom_point(size = 2.5, alpha = 0.85) +
+  geom_segment(data = label_items, aes(xend = label_x, yend = label_y),
+               linewidth = 0.3, color = "#8a9ba3", show.legend = FALSE) +
+  geom_text(data = label_items, aes(x = label_x, y = label_y, label = sushi),
+            color = "#33434a", size = 3, show.legend = FALSE) +
+  scale_color_gradient(low = "#34758a", high = "#d97742", name = "Price index") +
+  scale_x_continuous(limits = c(0, 4), breaks = 0:4,
+                     labels = c("0\nRich/oily", "1", "2", "3", "4\nLight/refreshing")) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(x = "Flavor rating", y = "Share of raters who liked the dish")
 ```
-
-The correlation between normalized price and observed item-level like share is **`r round(price_cor, 2)`**, while the correlation between heaviness and like share is **`r round(heaviness_cor, 2)`**.
-
-These are descriptive associations rather than causal effects. In particular, the heaviness scale runs from rich and oily (0) to light and refreshing (4), so a negative correlation indicates that items with higher heaviness scores tend to have lower observed like shares.
-
-The distribution of sushi preferences across flavor profiles motivates examining whether a menu should combine items with different characteristics rather than selecting only the most popular individual items.
-
-### 4. Supplementary analysis: popularity across ingredient categories
-
-The `major` variable distinguishes Seafood from Non-seafood items. The `minor` variable provides a finer ingredient-category code (0–11).
-
-We compare categories using two summaries:
-
-1. Mean item-level like share: each sushi item receives equal weight.
-2. Pooled like share: each observed rating receives equal weight.
-
-These summaries help distinguish whether a category contains individually popular items from whether its total set of observed ratings has a high positive-rating proportion.
-
-#### Major categories
-
-```{r eda-major-categories}
-major_display <- major_summary |>
-  transmute(
-    Category = major_label,
-    `Number of sushi items` = n_items,
-    `Total ratings` = total_ratings,
-    `Mean item-level like share` =
-      percent(mean_item_like_share, accuracy = 0.1),
-    `Pooled like share` =
-      percent(pooled_like_share, accuracy = 0.1)
-  )
-
-knitr::kable(
-  major_display,
-  caption = "Popularity summaries by major sushi category"
-)
-```
-
-```{r eda-major-plot, fig.alt="Bar chart comparing the mean item-level like share of Seafood and Non-seafood sushi categories."}
-ggplot(
-  major_summary,
-  aes(
-    x = major_label,
-    y = mean_item_like_share,
-    fill = major_label
-  )
-) +
-  geom_col(width = 0.6, show.legend = FALSE) +
-  geom_text(
-    aes(
-      label = percent(
-        mean_item_like_share,
-        accuracy = 0.1
-      )
-    ),
-    vjust = -0.4,
-    size = 3.5
-  ) +
-  scale_fill_manual(
-    values = c(
-      "Seafood" = eda_blue,
-      "Non-seafood" = eda_orange
-    )
-  ) +
-  scale_y_continuous(
-    labels = percent_format(),
-    limits = c(0, 1),
-    expand = expansion(mult = c(0, 0.08))
-  ) +
-  labs(
-    title = "Mean Item-Level Like Share by Major Category",
-    x = "Major category",
-    y = "Mean item-level like share"
-  )
-```
-
-#### Minor ingredient categories
-
-```{r eda-minor-categories}
-minor_display <- minor_summary |>
-  transmute(
-    `Minor code` = minor,
-    `Category label` = minor_label,
-    `Number of sushi items` = n_items,
-    `Total ratings` = total_ratings,
-    `Mean item-level like share` =
-      percent(mean_item_like_share, accuracy = 0.1),
-    `Pooled like share` =
-      percent(pooled_like_share, accuracy = 0.1)
-  )
-
-knitr::kable(
-  minor_display,
-  caption = "Popularity summaries by minor ingredient category"
-)
-```
-
-```{r eda-minor-plot, fig.alt="Boxplots of observed item-level like shares across the 12 minor ingredient categories, with individual sushi items shown as points."}
-ggplot(
-  item_features,
-  aes(
-    x = reorder(
-      minor_label,
-      like_share,
-      FUN = median
-    ),
-    y = like_share
-  )
-) +
-  geom_boxplot(
-    fill = eda_blue,
-    alpha = 0.55,
-    outlier.shape = NA
-  ) +
-  geom_jitter(
-    width = 0.12,
-    height = 0,
-    color = eda_orange,
-    alpha = 0.75,
-    size = 2
-  ) +
-  scale_y_continuous(
-    labels = percent_format()
-  ) +
-  coord_flip() +
-  labs(
-    title = "Item-Level Like Shares Across Minor Categories",
-    x = "Minor ingredient category",
-    y = "Observed item-level like share"
-  )
-```
-
-The category summaries provide a descriptive view of how popularity varies across broad and fine-grained sushi categories. Differences between categories may motivate further investigation of preference heterogeneity and personalized recommendations.
-
-However, category-level popularity alone does not establish menu complementarity. Complementarity depends on whether different items appeal to different respondents, which requires examining respondent-level preference patterns in the subsequent menu analysis.

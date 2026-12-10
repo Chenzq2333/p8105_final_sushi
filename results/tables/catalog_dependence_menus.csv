@@ -1,0 +1,3 @@
+rule,item_ids,dishes,diners,possible_menus,independent_expected,ingredient_expected
+Conditional independence,0 19 37,Shrimp | Mildly Fatty Tuna | Minced Fatty Tuna with Scallions,5000,161700,4944.2215312230255,4890.423427944286
+Ingredient dependence,0 1 8,Shrimp | Sea Eel | Fatty Tuna,5000,161700,4939.605922499585,4939.605922499586

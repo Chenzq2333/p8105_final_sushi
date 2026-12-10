@@ -12,40 +12,18 @@ output:
 ---
 
 ```{r setup, include=FALSE}
-library(tidyverse)
-library(scales)
 here::i_am("web/report.Rmd")
+source("_sections/report_setup.R", local = TRUE)
 set.seed(8105)
 knitr::opts_chunk$set(
   echo = TRUE, message = FALSE, warning = FALSE,
   fig.width = 6.5, fig.height = 3.8, out.width = "100%"
 )
-theme_set(theme_minimal(base_size = 12) +
-  theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(),
-        axis.text = element_text(size = 12, colour = "#33434a"),
-        axis.title = element_text(size = 13)))
-table_dir = normalizePath("../results/tables", mustWork = TRUE)
-read_result = function(file) read_csv(file.path(table_dir, file), show_col_types = FALSE)
 intro_file = "_sections/00_intro.Rmd"
 discussion_file = "_sections/04_discussion.Rmd"
 has_intro = file.exists(intro_file)
 has_discussion = file.exists(discussion_file)
-# The EDA chapter spans two course topics. Keep its code and prose in source order.
-eda = readLines("_sections/01_eda.Rmd", warn = FALSE, encoding = "UTF-8")
-eda_start = match("## Exploratory Analysis", eda)
-stopifnot(!is.na(eda_start))
-eda_data = head(eda, eda_start - 1L)
-eda_data = eda_data[eda_data != "## Data"]
-eda_results = tail(eda, length(eda) - eda_start)
-
-# The modeling chapter carries its own document metadata and byline.
-mf = readLines("_sections/03_mf.Rmd", warn = FALSE, encoding = "UTF-8")
-if (startsWith(mf[1], "title:")) mf = c("---", mf)
-mf = xfun::yaml_body(mf)
-
-number = scales::label_comma(accuracy = 1)
-pct = scales::label_percent(accuracy = .1)
-rating_points = scales::label_number(accuracy = .001)
+expected_count = scales::label_comma(accuracy = .1)
 
 comparison = read_result("menu_comparison.csv")
 pairs = read_result("shared_pairs.csv") |> filter(second == "Fatty Tuna")
@@ -60,19 +38,13 @@ test_three = filter(heldout, size == 3)
 by_rank = read_result("ratings_by_rank.csv")
 item_ratings = read_result("item_ratings.csv")
 top_three = filter(by_rank, rank <= 3)
-validation = read_result("rating_validation.csv")
-catalog_test = read_result("catalog_validation.csv") |> filter(split == "Test")
-outside = filter(catalog_test, subset == "Outside Set A", selected)
-interval = read_result("catalog_rmse_intervals.csv") |> filter(compared_with == "B-only rating")
-
 catalog_three = read_result("catalog_menus.csv") |> filter(size == 3)
 coverage_menu = filter(catalog_three, strategy == "Joint coverage")
 popularity_menu = filter(catalog_three, strategy == "Popularity")
-rated_popularity = read_result("catalog_sensitivity.csv") |> filter(size == 3)
-same_dishes = setequal(str_split_1(rated_popularity$item_ids, " "), str_split_1(popularity_menu$item_ids, " "))
-catalog_turnover = read_result("catalog_turnover.csv") |> filter(size == 3)
 test_orders = read_result("catalog_heldout_menus.csv")
 test_order = filter(test_orders, size == 3)
+association_test = read_result("catalog_dependence_test.csv")
+association_menus = read_result("catalog_dependence_menus.csv")
 ```
 
 ```{asis report-intro-text, echo=!has_intro}
@@ -94,23 +66,23 @@ We started with ten dishes that everyone ranked, so we could count exactly how m
 
 ## 4. Data
 
-We downloaded the corrected 2016 release of Kamishima's SUSHI Preference Data Set. All 5,000 respondents ranked the same ten dishes from first to last (Set A). Each also scored ten assigned dishes from a catalog of 100 on a scale from 0 to 4 (Set B). Dishes served more frequently in restaurants were more likely to appear on the questionnaire. The survey also recorded respondents' age groups and regions, and the catalog describes each dish's ingredients, richness and price. [Data and codebook](https://www.kamishima.net/sushi/)
+We used the corrected 2016 release of Kamishima's SUSHI Preference Data Set. The same 5,000 diners in Japan took part in both parts of the survey. The questionnaire also recorded age group and region. Each dish has an ingredient category, a richness measure and a relative price index. [Survey files and codebook](https://www.kamishima.net/sushi/)
 
-The codebook identifies respondents by their row in each preference file. We attached the corresponding respondent ID, matched dish codes across sets by their Japanese names, and reshaped each file to one row per diner and dish. We removed −1, the code for an unrated dish, and kept zero, the lowest recorded score. That left 50,000 rankings and `r number(sum(item_ratings$n_ratings))` ratings. Depending on the dish, as few as `r min(item_ratings$n_ratings)` or as many as `r number(max(item_ratings$n_ratings))` diners supplied a rating.
+| Survey question | When does the menu reach a diner? |
+|:---|:---|
+| **Set A.** Rank the same ten dishes from first to last. | At least one dish on the menu is in that diner's top three. We can check this for everyone. |
+| **Set B.** Score ten assigned dishes from a catalog of 100, from 0 to 4. | At least one menu dish earns a 3 or 4. Scores are missing for the other 90 dishes per person. |
 
-```{r report-eda-data, echo=FALSE, results='asis'}
-cat(knitr::knit_child(text = eda_data, quiet = TRUE), sep = "\n")
-```
+We linked each row of the preference files to its respondent ID, matched dish codes across sets by their Japanese names, and reshaped the data to one row per diner and dish. We kept genuine zero scores and removed the survey's missing-value code, −1. This gave us 50,000 ranking positions and `r number(sum(item_ratings$n_ratings))` observed scores.
 
 ## 5. Exploratory Analysis
 
-```{r report-eda, echo=FALSE, results='asis'}
-cat(knitr::knit_child(text = eda_results, quiet = TRUE), sep = "\n")
+```{r report-eda, child="_sections/01_eda.Rmd"}
 ```
 
 ### Which dishes reach different diners?
 
-A dish was a **favorite** if the diner ranked it in their top three. Consider diners who named tuna as a favorite. Of those `r number(tuna$first_only + tuna$both)` diners, `r number(tuna$both)` also named fatty tuna. If fatty tuna was already on the menu, adding tuna would give only `r number(tuna$first_only)` more people a favorite. Shrimp had fewer fans (`r number(shrimp$first_only + shrimp$both)`), but `r number(shrimp$first_only)` of them would gain their first favorite.
+Consider diners who named tuna as a top-three favorite. Of those `r number(tuna$first_only + tuna$both)` diners, `r number(tuna$both)` also named fatty tuna. If fatty tuna was already on the menu, adding tuna would give only `r number(tuna$first_only)` more people a favorite. Shrimp had fewer fans (`r number(shrimp$first_only + shrimp$both)`), but `r number(shrimp$first_only)` of them would gain their first favorite.
 
 For each menu size, the **popularity menu** took the dishes that appeared most often in diners' top three. The **coverage menu** reached the most distinct diners. If $M$ is an order and $F_i$ is diner $i$'s top three, we counted that diner once whenever the two sets shared a dish.
 
@@ -171,113 +143,50 @@ Each interval shows the middle 95% of 2,000 bootstrap estimates for that menu si
 ```{r report-subgroup, child="_sections/02_subgroup.Rmd"}
 ```
 
-### Predicting ratings for the ten shared dishes
-
-We used `r number(validation$train_people[1])` diners with matched ratings to fit two models. The first used each dish’s average training score as its prediction. The second fit a linear regression with a separate intercept for each dish and a common slope for the diner's rank.
-
-We tested both models on the same `r number(validation$test_ratings[1])` scores from the other `r number(validation$test_people[1])` diners (20%) and compared their root mean squared errors (RMSE).
-
-```{r validation}
-validation |>
-  transmute(
-    `Information used for prediction` = recode(model, "Dish mean" = "Dish average"),
-    `RMSE (rating points)` = rmse
-  ) |>
-  knitr::kable(digits = 3)
+```{r report-mf, child="_sections/03_mf.Rmd"}
 ```
 
-On these ten dishes, adding rank reduced test RMSE from `r rating_points(validation$rmse[validation$model == "Dish mean"])` to `r rating_points(validation$rmse[validation$model == "Dish + rank"])` points. We used this regression's fitted scores directly, including predictions above 4.
+### Which three dishes would we order from the full catalog?
 
-### Predicting ratings for the other 90 dishes
+For each of the 5,000 diners, we kept their ten actual scores and estimated the probability of a like for each unrated dish. A diner who had already liked any dish on a menu counted as one. For everyone else we calculated the chance of at least one like and added up those chances to get the expected additional count. The planners use these same probabilities for each menu and swap.
 
-Our simplest catalog model predicted the training mean for each dish. A second regression also used each diner's visible scores, including the average for related ingredients. A third added the diner's rankings from Set A. We compared all three on ratings withheld from the same diners. Root mean squared error (RMSE) measures error in rating points and gives larger misses more weight.
+The three most popular dishes were **`r str_replace_all(popularity_menu$dishes, fixed(" | "), ", ")`**. When we compared all `r number(association_menus$possible_menus[1])` three-dish combinations for joint coverage, **shrimp replaced fatty tuna**. That single swap raised estimated coverage by `r expected_count(coverage_menu$covered - popularity_menu$covered)` diners.
 
-Adding rankings to the second regression reduced test RMSE for the 90 dishes outside Set A by `r rating_points(interval$improvement)` points (paired 95% bootstrap interval `r rating_points(interval$lower)` to `r rating_points(interval$upper)`). Across `r number(outside$n_ratings)` hidden ratings for these dishes, the third model identified `r pct(outside$sensitivity)` of actual likes and `r pct(outside$specificity)` of scores below 3. We then tested whether latent factors could improve these predictions and whether individual predictions gave an accurate count of diners reached.
-
-<details>
-<summary>How did we handle missing preferences and different numbers of visible ratings?</summary>
-
-We excluded the target rating from every training average and used only visible ratings for prediction. When a diner had no other rating in an ingredient group, we used their average across other dishes. When Set A contained no dish in that group, we used the diner's average rank in its broader food category. The exact-rank term contributed zero for dishes outside Set A. We limited catalog predictions to the 0–4 rating scale.
-
-To check how much the number of visible ratings mattered, we revealed three, five or seven scores from the same diners in the same order. The table gives test RMSE for dishes outside Set A. For the bootstrap interval above, we resampled whole test diners 2,000 times, keeping their ratings and the competing predictions together.
-
-```{r masking}
-read_result("catalog_masks.csv") |>
-  filter(split == "Test", subset == "Outside Set A") |>
-  select(Visible = visible, model, rmse) |>
-  pivot_wider(names_from = model, values_from = rmse) |>
-  arrange(Visible) |>
-  select(Visible, `Dish average` = `Dish mean`, `Dish + other scores` = `B-only rating`,
-         `Dish + other scores + ranks` = `Personalized rating`) |>
-  knitr::kable(digits = 3)
-```
-
-</details>
-
-```{r mf-section, echo=FALSE, results='asis'}
-mf_body = mf$body
-heading = grep("^### ", mf_body)[1]
-if (!is.null(mf$yaml$author) && !is.na(heading)) {
-  byline = paste(c(mf$yaml$author, mf$yaml$date), collapse = " · ")
-  mf_body = append(mf_body, c("", paste0("*", byline, "*"), ""), after = heading)
-}
-calibration_heading = match("#### Logistic Basket Coverage Calibration", mf_body)
-stopifnot(!is.na(calibration_heading))
-cat(knitr::knit_child(text = head(mf_body, calibration_heading), quiet = TRUE), sep = "\n")
-```
-
-For each test diner, we drew three dishes at random from the five whose ratings we had withheld from the model. The dishes could differ from person to person. With all three scores in hand, we could count exactly how many diners gave at least one dish a 3 or 4. In the [shared-menu comparison](#shared-menu-test), we checked each fixed three-dish menu against the same diners' ratings. Many had never been asked to rate all three dishes on a given menu, so the survey gives a range for how many diners that menu reached.
-
-```{r mf-section-from-calibration, echo=FALSE, results='asis'}
-cat(knitr::knit_child(text = tail(mf_body, -calibration_heading), quiet = TRUE), sep = "\n")
-```
-
-### How much of a 100-dish menu's reach can we verify?
-
-For the catalog planner, we refit the personalized regression on all 5,000 diners, kept each person's ten recorded ratings, and predicted their other 90 scores. We counted a diner as reached when at least one menu dish had a recorded or predicted score of at least 3. The catalog popularity menu took the dishes that individually reached the most diners by this rule. To build the three-dish coverage menu, we compared all 161,700 combinations. **`r str_replace_all(coverage_menu$dishes, fixed(" | "), ", ")`** had the highest estimated reach.
-
-| Menu | Recorded | Predicted only | Total |
+| Three-dish menu | Diners with a recorded like | Expected additional diners | Total expected diners |
 |:---|---:|---:|---:|
-| Coverage | `r number(coverage_menu$observed)` | `r number(coverage_menu$predicted_only)` | `r number(coverage_menu$covered)` |
-| Popularity | `r number(popularity_menu$observed)` | `r number(popularity_menu$predicted_only)` | `r number(popularity_menu$covered)` |
+| Coverage | `r number(coverage_menu$observed)` | `r expected_count(coverage_menu$predicted_only)` | `r expected_count(coverage_menu$covered)` |
+| Popularity | `r number(popularity_menu$observed)` | `r expected_count(popularity_menu$predicted_only)` | `r expected_count(popularity_menu$covered)` |
 
-**Recorded** counts diners who gave a menu dish a 3 or 4. **Predicted only** counts additional diners predicted to like an unrated menu dish. For example, a diner who rated shrimp 4 counts once under Recorded even if we predict they also like sea eel. Adding the columns gives the menu's **estimated reach**.
+For one to three dishes, the planner checks every combination. For four to ten dishes, it adds dishes and tries single-dish swaps until no swap improves the order. A different combination can still reach more people. [Build or change a menu](catalog.html)
 
-Switching from the popularity menu to the coverage menu would give an estimated `r catalog_turnover$joint_only` diners their first liked dish and cost `r catalog_turnover$popular_only` diners their last one. As a check, we ranked dishes by the share of their own raters who liked them. This gave `r if (same_dishes) "the same three-dish popularity menu" else str_replace_all(rated_popularity$dishes, fixed(" | "), ", ")`. [Compare menus and try a swap](catalog.html)
+#### How much does the second tuna dish add? {#ingredient-dependence}
 
-<details>
-<summary>Which menu sizes can we solve exactly?</summary>
+Mildly fatty tuna and minced fatty tuna with scallions both earn a place on the default menu. The model has already learned that some diners prefer tuna. It calculates the remaining chance of disliking both dishes by multiplying each diner's two dislike probabilities. If a dislike of one tuna dish also makes a dislike of the other more likely, their audiences overlap more than that calculation allows.
 
-For one to three dishes, we checked every combination. For larger sizes, we added the dish that reached the most new diners to the previous coverage menu, compared it with the popularity menu, and kept the better of the two. We then tried the best one-dish replacement until estimated reach stopped improving.
+We kept everyone's individual dish probabilities and allowed dishes in the same ingredient class to share a preference outcome. We estimated the strength of that association using the 500 validation diners and repeated the three-dish search. **Shrimp, sea eel and fatty tuna** came first under that assumption, the same order chosen from the ten complete rankings. Under the planner's usual rule the two orders were only `r expected_count(association_menus$independent_expected[1] - association_menus$independent_expected[2])` diners apart. Accounting for shared ingredient preferences put the more varied order ahead by `r expected_count(association_menus$ingredient_expected[2] - association_menus$ingredient_expected[1])` expected diners.
 
-At sizes four through seven, changing several dishes together might improve reach. At sizes eight through ten, we verified the highest possible estimated reach. A diner with just one liked dish in the completed ratings can only be reached by menus that include it. Counting the diners lost by omitting such dishes narrowed the search enough to check every remaining contender.
-
-</details>
-
-#### Which shared menu reached more test diners? {#shared-menu-test}
-
-We selected the menus again using the 3,500 training diners. Their three-dish coverage menu was **`r test_order$recommended`**. We then checked the ten recorded ratings from each of the 1,000 test diners. Of these, `r test_order$recommended_lower_n` test diners had a recorded like on the coverage menu and `r test_order$popular_lower_n` had one on the popularity menu. Other test diners might have liked an unrated dish on either menu. Allowing for those missing scores and the dishes the two menus share, the coverage menu could reach **`r abs(test_order$difference_lower_n)` fewer to `r test_order$difference_upper_n` more** test diners. Either menu could reach more people.
-
-<details>
-<summary>Check the evidence for other menu sizes</summary>
-
-The coverage and popularity columns count test diners with a recorded like on each menu. The last column gives the smallest and largest possible gains for the coverage menu over the popularity menu, measured in diners. At one dish, both menus chose the same dish and the difference must be zero.
-
-```{r heldout-orders}
-test_orders |>
-  transmute(Dishes = size, Coverage = recommended_lower_n, Popularity = popular_lower_n,
-            `Possible gain` = paste(difference_lower_n, "to", difference_upper_n)) |>
-  knitr::kable()
+```{r ingredient-menu-comparison}
+association_menus |>
+  transmute(Menu = str_replace_all(dishes, fixed(" | "), ", "),
+            `Planner estimate` = independent_expected,
+            `With related likes within ingredients` = ingredient_expected) |>
+  knitr::kable(digits = 1, caption = "Expected diners with at least one liked dish, out of 5,000.")
 ```
 
-</details>
+On the hidden triples used to check these assumptions, the ingredient model predicted a like in `r pct(association_test$ingredient_coverage)` of cases. It came closer to the observed `r pct(association_test$actual_coverage)` on average, while the two models had nearly identical error for individual diners. The planner uses the conditional independence rule throughout. The alternative menu shows what a table gains by choosing dishes from different ingredient classes when tastes within a class overlap.
+
+#### What can the recorded scores tell us about one shared order? {#shared-menu-test}
+
+We also chose a single coverage menu and a single popularity menu from the 3,500 training diners, then looked for actual likes on those orders among the `r number(test_order$test_n)` test diners. **`r test_order$recommended_lower_n`** people had rated at least one dish on the coverage menu a 3 or 4, compared with **`r test_order$popular_lower_n`** on the popularity menu. A single recorded like is enough to count someone. Someone whose menu dishes have missing scores may also have a favorite.
+
+Only `r test_order$popular_all_rated_n` test diners had scored all three items on the popularity menu, and `r test_order$recommended_all_rated_n` had scored all three on the coverage menu. Taking the dishes common to both orders into account, the recorded scores allow anything from `r abs(test_order$difference_lower_n)` fewer to `r test_order$difference_upper_n` more diners reached by the coverage menu. The earlier hidden-score test answers how well we predict likes when outcomes are available. Establishing which fixed menu actually reached more people would require scores on those particular dishes from the same diners.
 
 ```{asis report-discussion-text, echo=!has_discussion}
 ## 7. Discussion
 
 The three-dish coverage menu gave 63 more of the 1,000 held-out survey diners a top-three option. Our classmates may have different favorites. Asking everyone to rank a common shortlist would let us choose an order using our class's own preferences and see who would gain or lose a favorite in a swap. [Ten-dish planner](planner.html)
 
-For the larger catalog, the recommended three-dish order changed when we chose it using only the training diners. Because each test diner rated so few dishes, the recorded scores leave open which menu would reach more of them. The planner shows how many people actually rated a menu dish 3 or 4 alongside the number the model predicts would also like something on the menu. [100-dish planner](catalog.html)
+For the 100-dish catalog, the model lets us compare many orders even though each diner rated only ten dishes. We selected its probability rule using how well it predicted a like in three-dish baskets. In the planner, recorded likes tell us how many diners certainly liked something on the menu, while the estimated additional count depends on their missing ratings and on how often the same diner likes several dishes together. [100-dish planner](catalog.html)
 ```
 
 ```{r report-discussion, child=if (has_discussion) discussion_file}
