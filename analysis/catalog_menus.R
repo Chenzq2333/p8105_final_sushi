@@ -1,5 +1,7 @@
 library(tidyverse)
 source("analysis/catalog_search.R", local = TRUE)
+source("analysis/catalog_model_selection.R", local = TRUE)
+source("analysis/catalog_split.R", local = TRUE)
 
 tables = "results/tables"
 
@@ -60,16 +62,10 @@ formulas = list(
 )
 predict_score = function(fit, newdata) pmin(4, pmax(0, predict(fit, newdata = newdata)))
 
-set.seed(8105)
 stopifnot(nrow(users) == 5000, all(count(ratings, respondent_row)$n == 10))
-split_people = users |>
-  mutate(split = sample(rep(c("Training", "Validation", "Test"), c(3500, 500, 1000))))
-assigned = ratings |>
-  arrange(respondent_row, item_id) |>
-  group_by(respondent_row) |>
-  mutate(position = sample.int(n())) |>
-  ungroup() |>
-  left_join(select(split_people, respondent_row, split), by = "respondent_row")
+partitions = catalog_split(users, ratings)
+split_people = partitions$people
+assigned = partitions$assigned
 training = assigned |> filter(split == "Training")
 train_data = rating_features(training, training, omit_self = TRUE)
 fits = map(formulas, ~ lm(.x, data = train_data))
@@ -119,64 +115,99 @@ masks |> filter(visible == 5L) |> select(-visible, -hidden) |>
   write_csv(file.path(tables, "catalog_validation.csv"))
 write_csv(masks, file.path(tables, "catalog_masks.csv"))
 
-# Keep observed scores and estimate the remaining preferences.
-complete_likes = function(people, visible, fit) {
+# Select one probability model for all catalog strategies and ingredient filters.
+validation = filter(assigned, split == "Validation")
+test = filter(assigned, split == "Test")
+val_visible = filter(validation, position <= 5)
+test_visible = filter(test, position <= 5)
+val_inputs = rating_features(val_visible, val_visible, omit_self = TRUE)
+test_inputs = rating_features(test_visible, test_visible, omit_self = TRUE)
+val_targets = rating_features(filter(validation, position > 5), val_visible)
+test_targets = rating_features(filter(test, position > 5), test_visible)
+selection = select_catalog_model(train_data, ranks, val_inputs, val_targets)
+rank_benchmark = write_catalog_model_evaluation(selection, test_inputs, test_targets,
+                                                users, ranks, tables)
+
+# Compare direct binary models and a three-component blend on the same diners.
+source("analysis/catalog_probability_challengers.R", local = TRUE)
+challengers = catalog_challengers(train_data, ranks, val_inputs, val_targets,
+                                  test_inputs, test_targets, selection)
+write_csv(challengers, file.path(tables, "catalog_probability_challengers.csv"))
+
+# Use the selected model only for missing ratings. Observed likes and dislikes
+# remain exactly one and zero. Retain the former threshold rule for comparisons.
+complete_likes = function(people, visible, visible_features, fit, previous_fit) {
   grid = expand_grid(respondent_row = people$respondent_row, item_id = items$item_id) |>
     left_join(groups, by = "item_id") |>
     left_join(select(visible, respondent_row, item_id, rating), by = c("respondent_row", "item_id"))
-  missing = rating_features(filter(grid, is.na(rating)), visible)
-  # Predict one dish at a time to keep the 100-level model matrix small.
-  predicted = missing |>
-    group_split(item_id) |>
-    map_dfr(function(dish) {
-      dish |> transmute(respondent_row, item_id, score = predict_score(fit, dish))
-    })
-  grid = left_join(grid, predicted, by = c("respondent_row", "item_id"))
+  missing_rows = which(is.na(grid$rating))
+  missing = rating_features(grid[missing_rows, ], visible)
+  stopifnot(identical(missing$item_id, grid$item_id[missing_rows]),
+            identical(missing$respondent_row, grid$respondent_row[missing_rows]))
+  probability = as.numeric(grid$rating >= 3)
+  probability[missing_rows] = predict_catalog_model(fit, visible_features, missing)
+  previous = grid$rating >= 3
+  for (idx in split(seq_len(nrow(missing)), missing$item_id)) {
+    previous[missing_rows[idx]] = predict_score(previous_fit, missing[idx, ]) >= 3
+  }
   to_matrix = function(x) matrix(x, nrow = nrow(people), byrow = TRUE,
                                  dimnames = list(as.character(people$user_id), as.character(items$item_id)))
-  stopifnot(all(is.na(grid$score) == !is.na(grid$rating)))
-  list(liked = to_matrix(coalesce(grid$rating, grid$score) >= 3),
-       observed = to_matrix(!is.na(grid$rating) & grid$rating >= 3),
-       rated = to_matrix(!is.na(grid$rating)))
+  rated = !is.na(grid$rating)
+  observed = rated & grid$rating >= 3
+  stopifnot(all(is.finite(probability)), all(between(probability, 0, 1)),
+            all(probability[rated] == as.numeric(observed[rated])))
+  list(probability = to_matrix(probability), observed = to_matrix(observed),
+       rated = to_matrix(rated), previous = to_matrix(previous))
 }
 
-dev_likes = complete_likes(filter(split_people, split == "Training"), training, fits[[chosen]])$liked
+development = complete_likes(filter(split_people, split == "Training"), training,
+                             train_data, selection$fit, fits[[chosen]])
+development_menus = catalog_select_menus(development$probability)
+previous_columns = catalog_small_menus(1 - development$previous, 3L)[[3]]
+previous_three = items$item_id[previous_columns]
 hidden_test = test_predictions |>
   pivot_wider(names_from = model, values_from = prediction) |>
   transmute(respondent_row, item_id, rating, predicted = .data[[chosen]],
             dish_mean = `Dish mean`, B_only = `B-only rating`) |>
   left_join(select(users, respondent_row, user_id), by = "respondent_row") |>
   select(user_id, item_id, rating, predicted, dish_mean, B_only)
-saveRDS(list(liked = dev_likes, menus = catalog_select_menus(dev_likes),
-             hidden_test = hidden_test,
+saveRDS(list(probability = development$probability, menus = development_menus,
+             previous_three = previous_three, hidden_test = hidden_test, rank_benchmark = rank_benchmark,
+             model_config = selection$fit$config,
              test_ids = split_people$user_id[split_people$split == "Test"]),
         "clean_data/catalog_development.rds")
-final_fit = lm(formulas[[chosen]], data = rating_features(ratings, ratings, omit_self = TRUE))
-complete = complete_likes(users, ratings, final_fit)
-liked = complete$liked
+
+# Refit the same selected specification on all available ratings for the planner.
+all_features = rating_features(ratings, ratings, omit_self = TRUE)
+final_fit = fit_catalog_model(all_features, ranks, selection$fit$config)
+previous_fit = lm(formulas[[chosen]], data = all_features)
+complete = complete_likes(users, ratings, all_features, final_fit, previous_fit)
+probability = complete$probability
 observed = complete$observed
 rated = complete$rated
-saveRDS(complete[c("observed", "liked")], "clean_data/catalog_likes.rds")
+saveRDS(c(complete[c("probability", "observed", "rated")], list(model_config = final_fit$config)),
+        "clean_data/catalog_likes.rds")
 
 # Catalog menus and single-dish replacements
 recorded_ratings = read_csv(file.path(tables, "item_ratings.csv"), show_col_types = FALSE) |>
   select(item_id, rated = n_ratings, observed = n_liked)
 item_stats = items |>
   left_join(recorded_ratings, by = "item_id") |>
-  mutate(covered = as.integer(colSums(liked)), predicted_only = covered - observed,
-         observed_like_share = observed / rated) |>
-  select(item_id, sushi, rated, observed, predicted_only, covered, observed_like_share)
+  mutate(covered = unname(colSums(probability)), predicted_only = covered - observed,
+         observed_like_share = observed / rated,
+         hard_predicted_only = unname(colSums(complete$previous)) - observed) |>
+  select(item_id, sushi, rated, observed, predicted_only, covered, observed_like_share, hard_predicted_only)
 write_csv(item_stats, file.path(tables, "catalog_items.csv"))
 
 menu_summary = function(ids) {
   columns = match(ids, items$item_id)
-  reached = catalog_reached(liked, columns)
-  recorded = catalog_reached(observed, columns)
+  reached = sum(catalog_reached(probability, columns))
+  recorded = rowSums(observed[, columns, drop = FALSE]) > 0
   all_rated = rowSums(rated[, columns, drop = FALSE]) == length(ids)
   confirmed_uncovered = sum(all_rated & !recorded)
   tibble(item_ids = paste(ids, collapse = " "), dishes = paste(items$sushi[columns], collapse = " | "),
-         observed = sum(recorded), predicted_only = sum(reached & !recorded), covered = sum(reached),
-         total = nrow(liked), upper = total - confirmed_uncovered, unknown = upper - observed,
+         observed = sum(recorded), predicted_only = reached - observed, covered = reached,
+         total = nrow(probability), upper = total - confirmed_uncovered, unknown = upper - observed,
          confirmed_uncovered = confirmed_uncovered)
 }
 
@@ -184,16 +215,28 @@ summarize_menus = function(menus) {
   bind_cols(select(menus, -ids), map_dfr(menus$ids, menu_summary))
 }
 
-menus = catalog_select_menus(liked)
+menus = catalog_select_menus(probability)
 menus_out = summarize_menus(menus)
+stopifnot(all(menus_out$covered >= menus_out$observed - 1e-8),
+          all(menus_out$covered <= menus_out$upper + 1e-8))
 write_csv(menus_out, file.path(tables, "catalog_menus.csv"))
 popularity_ids = menus |> filter(strategy == "Popularity") |> pull(ids)
 joint_ids = menus |> filter(strategy == "Joint coverage") |> pull(ids)
+
+# Check whether shared tastes within a fine ingredient class change the best triple.
+source("analysis/catalog_ingredient_dependence.R", local = TRUE)
+dependence = catalog_dependence_test(selection, val_targets, test_targets, rank_benchmark$test$rank_score, groups)
+write_csv(dependence, file.path(tables, "catalog_dependence_test.csv"))
+write_csv(catalog_dependence_menus(probability, items, groups, joint_ids[[3]], dependence$gamma),
+          file.path(tables, "catalog_dependence_menus.csv"))
+
 turnover = map_dfr(1:10, function(size) {
-  joint = catalog_reached(liked, match(joint_ids[[size]], items$item_id))
-  popular = catalog_reached(liked, match(popularity_ids[[size]], items$item_id))
-  tibble(size = size, both = sum(joint & popular), joint_only = sum(joint & !popular),
-         popular_only = sum(popular & !joint), neither = sum(!joint & !popular))
+  joint = match(joint_ids[[size]], items$item_id)
+  popular = match(popularity_ids[[size]], items$item_id)
+  change = catalog_change(probability, before = popular, after = joint)
+  both = sum(catalog_reached(probability, joint)) - change[["gained"]]
+  tibble(size = size, both = both, joint_only = change[["gained"]], popular_only = change[["lost"]],
+         neither = nrow(probability) - both - joint_only - popular_only)
 })
 write_csv(turnover, file.path(tables, "catalog_turnover.csv"))
 observed_order = item_stats |> arrange(desc(observed_like_share), desc(rated), item_id) |> pull(item_id)
@@ -203,28 +246,44 @@ sensitivity = tibble(strategy = "Observed like share", size = 1:10,
 sensitivity = summarize_menus(sensitivity) |>
   left_join(menus_out |> filter(strategy == "Joint coverage") |>
               select(size, coverage_ceiling, certificate), by = "size") |>
-  mutate(exact = covered == coverage_ceiling, certificate = if_else(exact, certificate, "Not certified"))
+  mutate(exact = abs(covered - coverage_ceiling) < 1e-9,
+         certificate = if_else(exact, certificate, "Not certified"))
 write_csv(sensitivity, file.path(tables, "catalog_sensitivity.csv"))
 
-# Only diners losing their last like or gaining their first can change groups.
+# A swap can change coverage only if every retained dish is disliked. Reusing
+# the same outcomes for shared dishes lets gains and losses sum to the net.
+known_dislike = rated & !observed
 swaps = function(strategy, size, ids) {
   columns = match(ids, items$item_id)
-  start = catalog_reached(liked, columns)
+  starting_reach = sum(catalog_reached(probability, columns))
   map_dfr(columns, function(remove) {
     kept = setdiff(columns, remove)
-    options = setdiff(seq_len(ncol(liked)), kept)
-    kept_like = catalog_reached(liked, kept)
-    kept_obs = catalog_reached(observed, kept)
-    at_risk = start & !kept_like
-    gained = colSums(liked[!start, options, drop = FALSE])
-    lost = sum(at_risk) - colSums(liked[at_risk, options, drop = FALSE])
-    recorded = sum(kept_obs) + colSums(observed[!kept_obs, options, drop = FALSE])
-    reached = sum(start) + gained - lost
+    options = setdiff(seq_len(ncol(probability)), kept)
+    kept_miss = catalog_miss(probability, kept)
+    outgoing = probability[, remove]
+    incoming = probability[, options, drop = FALSE]
+    gained = drop(crossprod(kept_miss * (1 - outgoing), incoming))
+    lost = drop(crossprod(kept_miss * outgoing, 1 - incoming))
+    gained[options == remove] = lost[options == remove] = 0
+    kept_observed = rowSums(observed[, kept, drop = FALSE]) > 0
+    kept_low = rowSums(known_dislike[, kept, drop = FALSE]) == length(kept)
+    recorded = sum(kept_observed) + colSums(observed[!kept_observed, options, drop = FALSE])
+    upper = nrow(probability) - colSums(known_dislike[kept_low, options, drop = FALSE])
+    reached = starting_reach + gained - lost
     tibble(strategy = strategy, size = size, remove_id = items$item_id[remove],
-           add_id = items$item_id[options], observed = unname(recorded),
+           add_id = items$item_id[options], observed = unname(recorded), upper = unname(upper),
            predicted_only = unname(reached - recorded), covered = unname(reached),
            gained = unname(gained), lost = unname(lost))
   })
 }
 swap_table = pmap_dfr(select(menus, strategy, size, ids), swaps)
+stopifnot(all(swap_table$covered >= swap_table$observed - 1e-8),
+          all(swap_table$covered <= swap_table$upper + 1e-8))
 write_csv(swap_table, file.path(tables, "catalog_swaps.csv"))
+
+# Rerun the validation-only selection rule on alternate partitions as a sensitivity analysis.
+source("analysis/catalog_robustness.R", local = TRUE)
+write_csv(catalog_split_sensitivity(users, ratings, ranks, rating_features),
+          file.path(tables, "catalog_split_sensitivity.csv"))
+write_csv(catalog_visible_sensitivity(selection$fit, assigned, ranks, rating_features),
+          file.path(tables, "catalog_visible_sensitivity.csv"))

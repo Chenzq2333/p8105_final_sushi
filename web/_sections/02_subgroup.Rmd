@@ -1,43 +1,27 @@
 ```{r sub-setup, include=FALSE}
 if (!exists("read_result")) {
-  library(tidyverse)
-
-  theme_set(theme_minimal())
-
-  table_paths = c(
-    "../results/tables",
-    "../../results/tables",
-    "results/tables"
-  )
-
-  table_dir = table_paths[dir.exists(table_paths)][1]
-
-  read_result = function(file) {
-    read_csv(
-      file.path(table_dir, file),
-      show_col_types = FALSE
-    )
-  }
-
-  number = function(x) scales::comma(x)
-  pct = function(x) scales::percent(x, accuracy = 0.1)
-  rating_points = function(x) sprintf("%.2f", x)
+  source(if (file.exists("report_setup.R")) "report_setup.R" else "_sections/report_setup.R",
+         local = TRUE)
 }
-
 sub_dish_tests = read_result("subgroup_dish_tests.csv")
 sub_menu_eval = read_result("subgroup_menu_eval.csv")
+sub_migration = read_result("subgroup_migration.csv")
 ```
 
-### Subgroup Analysis and Menu Robustness
+### Would different diners choose a different menu?
 
-Individual sushi preferences may vary across demographic groups. We examined whether these differences translate into a need for subgroup-specific menus, focusing on geographic region, gender, and age.
+Sea urchin made the top three for 50.9% of diners aged 50 or older and 29.0% of those under 30. Squid was more often a favorite in western Japan, salmon roe in eastern Japan. Across the ten shared dishes, five showed an age difference, eight a gender difference and two a regional difference at adjusted *p* < 0.01. We used a Pearson chi-square test for each dish and adjusted across dishes within each comparison using the Benjamini–Hochberg method.
 
-#### Demographic Differences in Sushi Preferences
+For the catalog we compared east and west among diners who rated each dish, restricting the comparison to dishes with at least 40 ratings in each region. Tuna showed the clearest regional difference. Among diners who rated it, 86.1% in the east and 73.9% in the west liked it (adjusted *p* < 0.01).
 
-We defined a preferred dish as one ranked among a respondent's top three choices in Set A. Pearson's chi-square tests were used to examine differences across demographic groups. P-values were adjusted using the Benjamini-Hochberg method separately within each demographic dimension.
+<details>
+<summary>Compare the individual dishes across regions, ages and genders</summary>
 
-```{r sub-dish-gaps, fig.width=9, fig.height=12, fig.alt="Sushi preference rates across demographic groups in Set A and regional rating differences in Set B."}
+The three Set A panels include all ten dishes. For Set B we show the five dishes with the smallest unadjusted *p*-values for the regional comparison among those with at least 40 ratings in each region. Only tuna met the adjusted 0.01 threshold in that comparison.
+
+```{r sub-dish-gaps, fig.width=8.5, fig.height=7, fig.cap="Set A panels show the share placing each dish in their top three. The Set B panel shows the share of a dish’s raters who scored it 3 or 4.", fig.alt="Grouped bars compare individual dishes across geographic, gender and age groups. Sea urchin shows the largest age gap among the ten ranked dishes."}
 sub_dish_tests |>
+  mutate(sushi = if_else(item_id == 23, "Gizzard Shad", sushi)) |>
   separate_rows(group_summary, sep = "; ") |>
   mutate(
     subgroup = str_remove(
@@ -46,9 +30,6 @@ sub_dish_tests |>
     like_share = parse_number(
       str_extract(group_summary, "[0-9.]+%$")
     ) / 100,
-    sushi = if_else(
-      item_id == 23, "Gizzard Shad", sushi
-    ),
     panel = paste(dataset, dimension, sep = " - "),
     panel = factor(
       panel,
@@ -73,7 +54,7 @@ sub_dish_tests |>
   ) +
   facet_wrap(
     ~ panel,
-    ncol = 1,
+    ncol = 2,
     scales = "free_y"
   ) +
   scale_x_continuous(
@@ -91,31 +72,18 @@ sub_dish_tests |>
     )
   ) +
   labs(
-    title = "Sushi Preferences Across Demographic Groups",
-    subtitle = "Set A: Top-three rankings; Set B: Ratings of 3 or 4",
-    x = "Preference rate",
+    x = "Share of diners",
     y = NULL,
-    fill = "Subgroup"
+    fill = NULL
   ) +
-  theme_minimal() +
   theme(legend.position = "bottom")
 ```
 
-After adjustment for multiple comparisons, significant differences were found in five dishes across age groups, eight across gender, and two across regions (q < 0.01).
-Sea urchin showed the largest age-related difference, with a gap of 21.9 percentage points. Regional differences were smaller but remained significant for
-squid and salmon roe.
+</details>
 
-We also examined regional differences in Set B, defining a positive rating as a score of 3 or 4. We restricted the analysis to dishes with at least 40 ratings in each region and selected the five dishes with the smallest p-values after testing all eligible dishes.
+Individual differences matter for the order only if changing the dishes reaches new people. Using the same 4,000 training diners, we checked all 120 three-dish menus separately within each region, gender and age group. Both regional groups, men, and diners aged 30–49 independently chose the general menu of shrimp, sea eel and fatty tuna. Among the 1,000 test diners, that menu reached 658 of 704 in eastern Japan and 279 of 296 in western Japan.
 
-Fermented bean showed the largest preference gap among these five dishes, with positive rating rates of 57.9% in East Japan and 35.8% in West Japan. After BH adjustment, tuna was the only dish among the five that remained significant at the 0.01 level. These results suggest that regional differences extend beyond the ten dishes in Set A, although some observed differences may be due to sampling variability. Since Set B ratings were collected for only a subset of dishes for each respondent, these comparisons are limited to respondents who rated each dish.
-
-#### Robustness of the General Menu
-
-We used the same training and testing split as the main menu analysis, with 4,000 respondents in the training set and 1,000 in the test set. For each demographic subgroup, we evaluated all 120 possible three-dish combinations in the training data and selected the menu with the highest coverage.
-
-We then compared each subgroup-specific menu with the general menu using the corresponding test respondents. Paired bootstrap confidence intervals were calculated using 2,000 resamples.
-
-```{r sub-menu-robustness, fig.width=10, fig.height=5, fig.alt="Test coverage and paired bootstrap confidence intervals for seven demographic subgroups."}
+```{r sub-menu-robustness, fig.width=8, fig.height=3.6, fig.cap="How much a separately chosen menu changes coverage within each group. Intervals use 2,000 paired bootstrap samples of test diners.", fig.alt="Test coverage and paired bootstrap confidence intervals for seven demographic subgroups."}
 sub_plot_data = sub_menu_eval |>
   mutate(
     subgroup = factor(
@@ -169,11 +137,9 @@ ggplot() +
     size = 3
   ) +
   geom_vline(
-  data = difference_plot,
-  aes(xintercept = 0),
-  linetype = "dashed",
-  color = "#8a9ba3"
-) +
+    data = difference_plot, aes(xintercept = 0),
+    linetype = "dashed", color = "#8a9ba3"
+  ) +
   geom_segment(
     data = difference_plot,
     aes(
@@ -205,58 +171,36 @@ ggplot() +
     )
   ) +
   labs(
-    title = "Menu Coverage Across Demographic Groups",
-    subtitle = "Held-out test results and 95% paired bootstrap intervals",
     x = NULL,
     y = NULL,
     color = NULL,
     shape = NULL
   ) +
-  theme_minimal() +
   theme(legend.position = "bottom")
 ```
 
+In the other three groups, women gained four diners with a different menu, diners under 30 lost three, and the oldest group lost two. Each paired 95% interval includes zero. The oldest group had just 79 test diners. Across the four groups defined by childhood and current region, the general menu reached at least `r pct(min(sub_migration$general_coverage))` in the full survey.
+
+<details>
+<summary>See the menu and paired difference for each of the seven test groups</summary>
+
 ```{r sub-eval-table}
 sub_menu_eval |>
-  mutate(
-    general_coverage = scales::percent(
-      general_coverage, accuracy = 0.1
-    ),
-    local_coverage = scales::percent(
-      local_coverage, accuracy = 0.1
-    ),
-    difference_ci = sprintf(
-      "%.2f (%.2f, %.2f)",
-      diff_vs_general_pp,
-      lower_pp,
-      upper_pp
-    )
-  ) |>
-  select(
-    Dimension = dimension,
-    Subgroup = subgroup,
-    `Training N` = train_n,
-    `Test N` = test_n,
-    `Selected Menu` = local_menu,
-    `General Coverage` = general_coverage,
-    `Subgroup Coverage` = local_coverage,
-    `Difference (95% CI), pp` = difference_ci
-  ) |>
-  knitr::kable(
-    caption = "Comparison of general and subgroup-specific three-dish menus."
-  )
+  transmute(Group = subgroup, `Train N` = train_n, `Test N` = test_n,
+            `Group's training menu` = local_menu,
+            `Group menu` = pct(local_coverage), `General menu` = pct(general_coverage),
+            `Difference, pp (95% CI)` = sprintf("%.1f (%.1f, %.1f)", diff_vs_general_pp,
+                                                lower_pp, upper_pp)) |>
+  knitr::kable(caption = "Coverage on held-out diners. A positive difference favors the group's own menu.")
 ```
-Although individual sushi preferences differed across demographic groups, the general menu performed well in all seven subgroups, with test coverage ranging from 92.7% to 96.2%. The same combination of Shrimp, Sea Eel, and Fatty Tuna was selected independently for East Japan, West Japan, males, and respondents aged 30–49.
 
-For the remaining three subgroups, the alternative menus did not provide a clear improvement in test coverage. All paired bootstrap confidence intervals included zero. In particular, the subgroup-specific menu for respondents aged 50 and above had a lower test coverage than the general menu. These findings suggest that a well-chosen menu with complementary dishes can accommodate different preferences without requiring a separate menu for every demographic group. However, the relatively small test sample in the oldest age group limits the precision of this comparison.
+</details>
 
-For the four subgroups that selected the same menu as the general population, the coverage difference was exactly zero because the two menus were identical.
+#### What if a favorite means top two or top four?
 
-#### Sensitivity Analysis
+Keeping the two three-dish menus fixed, we changed which ranks counted as favorites. On the same 1,000 test diners, the coverage menu reached 26 additional diners under the top-two definition, 63 under top three and 52 under top four.
 
-To examine whether our results depended on the definition of a preferred dish, we repeated the coverage evaluation using three different thresholds: top two, top three, and top four ranked dishes. Both menus were kept fixed as selected from the training data.
-
-```{r sub-sensitivity, fig.width=7, fig.height=4, fig.alt="Test coverage of optimized and popularity-based menus under three preference thresholds."}
+```{r sub-sensitivity, fig.width=7, fig.height=3.5, fig.alt="Test coverage of optimized and popularity-based menus under three preference thresholds."}
 read_result("subgroup_sensitivity.csv") |>
   select(
     threshold,
@@ -298,82 +242,16 @@ read_result("subgroup_sensitivity.csv") |>
     )
   ) +
   labs(
-    title = "Sensitivity to Preference Thresholds",
     x = "Preference threshold",
     y = "Test coverage",
     color = NULL
   ) +
-  theme_minimal() +
   theme(legend.position = "bottom")
 ```
 
-The coverage-optimized menu performed better than the popularity-based menu under all three thresholds in the test set. The improvements were 2.6, 6.3, and 5.2
-percentage points for the top-two, top-three, and top-four thresholds, respectively. This suggests that the advantage of the coverage-based approach is not limited to our original definition of a preferred dish.
+#### What can the table order within a budget or an ingredient restriction?
 
-#### Childhood Residence and Migration
-
-We further examined whether sushi preferences were
-associated with childhood residence among respondents
-who moved between eastern and western Japan. Respondents
-were divided into four groups based on their childhood
-and current regions of residence.
-
-```{r sub-migration-table}
-read_result("subgroup_migration.csv") |>
-  mutate(
-    across(
-      ends_with("_share"),
-      \(x) scales::percent(x, accuracy = 0.1)
-    ),
-    general_coverage = scales::percent(
-      general_coverage, accuracy = 0.1
-    )
-  ) |>
-  select(
-    `Migration Group` = migration_group,
-    `Sample Size` = n_users,
-    `Salmon Roe` = salmon_roe_share,
-    Squid = squid_share,
-    `Fermented Bean Dishes` = fermented_bean_share,
-    `Bean Ratings N` = fermented_bean_n,
-    `Menu Coverage` = general_coverage
-  ) |>
-  knitr::kable(
-    caption = "Sushi preferences and general menu coverage by migration group."
-  )
-```
-
-Respondents who moved from western to eastern Japan
-showed preferences for salmon roe and squid that were
-closer to those of respondents who stayed in western
-Japan.
-
-A similar pattern was observed for fermented bean
-dishes. Combining ratings for fermented bean and
-fermented bean rolls, the positive rating rate was
-42.5% among respondents who moved from west to east,
-compared with 43.9% among those who stayed in western
-Japan and 62.6% among those who stayed in eastern Japan.
-However, the small number of ratings among migrants
-limits the strength of this conclusion. These findings
-are descriptive and do not establish a causal relationship.
-
-The general three-dish menu achieved coverage above
-92% in all four migration groups in the full sample,
-providing additional descriptive evidence of its
-robustness.
-
-#### Menu Optimization Under Practical Constraints
-
-In real group dining situations, menu choices may be
-limited by dietary restrictions or budget. We evaluated
-all 120 possible three-dish combinations using the
-full sample of 5,000 respondents.
-
-We considered three constraints: excluding dishes
-classified as shellfish or crustaceans, including at
-least one non-seafood dish, and limiting the total
-normalized price to 6.0.
+We applied each restriction to the 120 possible three-dish orders and counted top-three choices in the complete rankings of all 5,000 diners. Prices are the survey's relative price index. For the shellfish exclusion, we removed the dishes in its shellfish and crustacean categories.
 
 ```{r sub-constrained-table}
 read_result("subgroup_constrained_menus.csv") |>
@@ -383,37 +261,23 @@ read_result("subgroup_constrained_menus.csv") |>
     coverage = scales::percent(
       coverage, accuracy = 0.1
     ),
-    coverage_change_pp = sprintf(
-      "%.2f", coverage_change_pp
-    )
+    scenario = recode(scenario, "Budget <= 6" = "Price index at most 6")
   ) |>
   select(
     Scenario = scenario,
     Menu = menu,
     `Price Index` = total_price,
     `Diners Covered` = covered,
-    Coverage = coverage,
-    `Coverage Change (pp)` = coverage_change_pp
+    Coverage = coverage
   ) |>
   knitr::kable(
-    caption = "Optimal three-dish menus under different practical constraints."
+    caption = "Three-dish choices and their observed coverage among all 5,000 diners."
   )
 ```
 
-The unrestricted coverage-optimized menu covered
-93.1% of respondents, compared with 88.0% for the
-popularity-based menu. It covered 254 more respondents
-while having a 13.8% lower total price index.
+On the full sample, the unrestricted coverage menu cost 8.32 on the price index against 9.65 for the popularity menu, a 13.8% saving while reaching 254 more diners. With a price limit of 6, swapping fatty tuna for tuna brought the total to 5.71 and gave 4,021 diners a favorite. With shellfish excluded, salmon roe took the place of shrimp and the menu reached 4,529 diners. The price frontier below lets the table see what it would gain from spending a little more.
 
-When shellfish and crustaceans were excluded according
-to the dataset's ingredient categories, coverage remained
-at 90.6%. Requiring at least one non-seafood dish resulted
-in 88.6% coverage, while a price limit of 6.0 still
-allowed us to cover 80.4% of respondents.
-
-#### Price and Coverage Trade-off
-
-```{r sub-pareto-frontier, fig.width=8, fig.height=5, fig.alt="Pareto frontier showing normalized total price and coverage for all 120 three-dish menu combinations."}
+```{r sub-pareto-frontier, fig.width=7, fig.height=4, fig.cap="Each point represents one of the 120 three-dish orders. Blue marks the best coverage available at each price along the frontier. The dashed line is the price limit of six.", fig.alt="Pareto frontier showing normalized total price and coverage for all 120 three-dish menu combinations."}
 sub_pareto = read_result("subgroup_pareto.csv")
 
 sub_pareto |>
@@ -450,22 +314,7 @@ sub_pareto |>
     labels = scales::label_percent()
   ) +
   labs(
-    title = "Price and Coverage of Three-Dish Menus",
-    subtitle = "Blue points: Pareto-optimal menus; dashed line: budget limit",
     x = "Total normalized price index",
     y = "Coverage"
-  ) +
-  theme_minimal()
+  )
 ```
-
-The Pareto frontier identifies menus for which coverage
-cannot be improved without increasing the total price.
-It provides a practical way to choose between competing
-budget and coverage objectives.
-
-These results are based on full-sample optimization
-rather than independent test-set evaluation. The price
-variable is a normalized index, not an actual monetary
-cost. Ingredient restrictions are based on the available
-dataset categories and should not be interpreted as
-guarantees of food allergy safety.

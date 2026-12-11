@@ -7,7 +7,7 @@ test_ratings = read_csv("clean_data/ratings.csv", show_col_types = FALSE) |>
   select(user_id, item_id, rating) |>
   filter(user_id %in% development$test_ids)
 stopifnot(!anyDuplicated(development$test_ids),
-          !any(as.character(development$test_ids) %in% rownames(development$liked)),
+          !any(as.character(development$test_ids) %in% rownames(development$probability)),
           setequal(test_ratings$user_id, development$test_ids),
           !anyDuplicated(select(test_ratings, user_id, item_id)),
           all(test_ratings$rating %in% 0:4))
@@ -27,6 +27,8 @@ catalog_bounds = function(recommended_ids, popular_ids) {
     ) |>
     group_by(user_id) |>
     summarize(
+      rec_all_rated = all(!is.na(rating[recommended])),
+      pop_all_rated = all(!is.na(rating[popular])),
       rec_hit = any(recommended & liked), rec_possible = any(recommended & could_like),
       pop_hit = any(popular & liked), pop_possible = any(popular & could_like),
       rec_exclusive_possible = any(recommended & !popular & could_like),
@@ -43,6 +45,7 @@ catalog_bounds = function(recommended_ids, popular_ids) {
     ) |>
     summarize(
       test_n = n(),
+      recommended_all_rated_n = sum(rec_all_rated), popular_all_rated_n = sum(pop_all_rated),
       recommended_lower_n = sum(rec_hit), recommended_upper_n = sum(rec_possible),
       recommended_known_miss_n = sum(!rec_possible),
       recommended_unknown_n = sum(!rec_hit & rec_possible),
@@ -70,7 +73,7 @@ stopifnot(identical(as.integer(fixed_menus$size), 1:10),
 
 heldout_menus = fixed_menus |>
   mutate(
-    train_n = nrow(development$liked),
+    train_n = nrow(development$probability),
     recommended = map_chr(ids_recommended, menu_names),
     popular = map_chr(ids_popular, menu_names),
     recommended_ids = map_chr(ids_recommended, menu_codes),
@@ -92,3 +95,18 @@ with(heldout_menus, stopifnot(
   difference_upper_n <= recommended_upper_n - popular_lower_n
 ))
 write_csv(heldout_menus, "results/tables/catalog_heldout_menus.csv")
+
+# Compare the new and previous decision rules on the same independent diners.
+# Only the two fixed menus enter this calculation; no missing rating is imputed.
+three = filter(fixed_menus, size == 3L)
+previous_ids = development$previous_three
+model_comparison = bind_cols(
+  tibble(train_n = nrow(development$probability),
+         recommended = menu_names(three$ids_recommended[[1]]),
+         previous = menu_names(previous_ids),
+         recommended_ids = menu_codes(three$ids_recommended[[1]]),
+         previous_ids = menu_codes(previous_ids)),
+  catalog_bounds(three$ids_recommended[[1]], previous_ids) |>
+    rename_with(~ sub("^popular_", "previous_", .x), starts_with("popular_"))
+)
+write_csv(model_comparison, "results/tables/catalog_menu_model_comparison.csv")

@@ -7,7 +7,9 @@ required_tables = file.path("results/tables", c(
   "catalog_items.csv", "catalog_menus.csv", "catalog_turnover.csv"
 ))
 required_cache = file.path("clean_data", c("catalog_likes.rds", "planner_filters.rds"))
-if (!all(file.exists(c(required_site, required_tables, required_cache)))) {
+if (!all(file.exists(c(required_site, required_tables, required_cache))) ||
+    !identical(readRDS(required_cache[2])$coverage, "expected") ||
+    !"probability" %in% names(readRDS(required_cache[1]))) {
   source("rebuild.R")
 }
 

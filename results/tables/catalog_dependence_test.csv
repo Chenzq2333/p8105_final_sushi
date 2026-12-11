@@ -1,0 +1,2 @@
+validation_diners,test_diners,test_triples,gamma,actual_coverage,independent_coverage,ingredient_coverage,independent_brier,ingredient_brier,brier_difference,diff_lower,diff_upper
+500,1000,10000,0.6017742495412918,0.9053,0.91214548040226,0.9040483464279824,0.07195853143253503,0.07194526318591818,-1.3268246616797475e-5,-5.699191848624649e-4,5.279594315115681e-4

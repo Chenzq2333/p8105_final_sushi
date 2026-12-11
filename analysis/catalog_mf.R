@@ -1,4 +1,5 @@
 library(tidyverse)
+source("analysis/catalog_model_selection.R", local = TRUE)
 
 tables = "results/tables"
 dir.create(tables, recursive = TRUE, showWarnings = FALSE)
@@ -54,31 +55,13 @@ stopifnot(
   !anyNA(ranks)
 )
 
-set.seed(8105)
-
 stopifnot(
   all(count(ratings, respondent_row)$n == 10)
 )
 
-split_people = users |>
-  mutate(
-    split = sample(
-      rep(
-        c("Training", "Validation", "Test"),
-        c(3500, 500, 1000)
-      )
-    )
-  )
-
-assigned = ratings |>
-  arrange(respondent_row, item_id) |>
-  group_by(respondent_row) |>
-  mutate(position = sample.int(n())) |>
-  ungroup() |>
-  left_join(
-    select(split_people, respondent_row, split),
-    by = "respondent_row"
-  )
+source("analysis/catalog_split.R", local = TRUE)
+partition = catalog_split(users, ratings)
+assigned = partition$assigned
 
 training = assigned |>
   filter(split == "Training")
@@ -603,6 +586,33 @@ evaluate_subsets = function(data, predicted,
   })
 }
 
+# These scores were produced by the rank-informed rating fit in catalog_menus.R.
+# Check the respondent/item keys before appending them to the original comparison.
+rank_benchmark = readRDS("clean_data/catalog_development.rds")$rank_benchmark
+stopifnot(
+  identical(rank_benchmark$validation$respondent_row, val_data$respondent_row),
+  identical(rank_benchmark$validation$item_id, val_data$item_id),
+  identical(rank_benchmark$test$respondent_row, test_data$respondent_row),
+  identical(rank_benchmark$test$item_id, test_data$item_id)
+)
+rank_val_pred = rank_benchmark$validation$rank_score
+rank_test_pred = rank_benchmark$test$rank_score
+
+# Give a regression the same ten rankings, with dish-specific rank slopes.
+# Select its ridge penalty using only the validation scores outside Set A.
+ridge_tuning = map_dfr(rank_ridge_penalties, function(lambda) {
+  fit = fit_rank_ridge(train_data, ranks, lambda)
+  predicted = predict_rank_ridge(fit, val_data)
+  tibble(lambda = lambda,
+         val_outside_rmse = rmse(val_data$rating[val_outside], predicted[val_outside]))
+})
+ridge_lambda = ridge_tuning |> arrange(val_outside_rmse, lambda) |> slice_head(n = 1) |> pull(lambda)
+ridge_model = fit_rank_ridge(train_data, ranks, ridge_lambda)
+ridge_val_pred = predict_rank_ridge(ridge_model, val_data)
+ridge_test_pred = predict_rank_ridge(ridge_model, test_data)
+write_csv(mutate(ridge_tuning, selected = lambda == ridge_lambda),
+          file.path(tables, "catalog_rank_ridge_tuning.csv"))
+
 mf_validation = bind_rows(
   
   evaluate_subsets(
@@ -631,7 +641,12 @@ mf_validation = bind_rows(
     hybrid_test_pred,
     "Test",
     "Hybrid (Personalized + MF)"
-  )
+  ),
+
+  evaluate_subsets(validation_hidden, rank_val_pred, "Validation", "Rank-informed MF"),
+  evaluate_subsets(test_hidden, rank_test_pred, "Test", "Rank-informed MF"),
+  evaluate_subsets(validation_hidden, ridge_val_pred, "Validation", "Full-rank ridge"),
+  evaluate_subsets(test_hidden, ridge_test_pred, "Test", "Full-rank ridge")
   
 ) |>
   mutate(selected = FALSE)
@@ -649,10 +664,15 @@ model_comparison = bind_rows(
   mf_validation
 )
 
+best_rating_model = model_comparison |>
+  filter(split == "Validation", subset == "Outside Set A") |>
+  arrange(rmse, model) |> slice_head(n = 1) |> pull(model)
+model_comparison = model_comparison |> mutate(selected = model == best_rating_model)
+mf_validation = mf_validation |> mutate(selected = model == best_rating_model)
 stopifnot(
-  nrow(mf_validation) == 12,
-  nrow(model_comparison) == 30,
-  n_distinct(model_comparison$model) == 5,
+  nrow(mf_validation) == 24,
+  nrow(model_comparison) == 42,
+  n_distinct(model_comparison$model) == 7,
   identical(
     names(mf_validation),
     names(baseline_validation)
@@ -720,6 +740,31 @@ logistic_fit = glm(
   family = binomial(),
   data = train_data
 )
+
+# Repeat the planner's validation comparison with the full-ranking regression
+# as a third candidate. Only validation outcomes enter this sensitivity check.
+validation_people = sort(unique(val_data$respondent_row))
+set.seed(8106)
+folds = sample(rep_len(1:5, length(validation_people)))[match(val_data$respondent_row, validation_people)]
+ridge_prob = catalog_crossfit_ridge_prob(train_data, ranks, val_data, folds)
+logistic_prob = catalog_logistic_prob(logistic_fit, val_data)
+calibration_data = tibble(like = val_data$rating >= 3, score = rank_val_pred)
+mf_prob = numeric(nrow(val_data))
+for (fold in 1:5) {
+  held = folds == fold
+  calibration = glm(like ~ score, family = binomial(), data = calibration_data[!held, ])
+  mf_prob[held] = predict(calibration, newdata = calibration_data[held, ], type = "response")
+}
+ridge_probability_grid = expand_grid(logistic_weight = 0:4 / 4, mf_weight = 0:4 / 4) |>
+  mutate(ridge_weight = 1 - logistic_weight - mf_weight) |>
+  filter(ridge_weight >= 0) |>
+  mutate(metrics = pmap(list(logistic_weight, mf_weight, ridge_weight), function(logistic, mf, ridge) {
+    catalog_probability_metrics(val_data, logistic * logistic_prob + mf * mf_prob + ridge * ridge_prob,
+                                shared)
+  })) |>
+  unnest(metrics) |>
+  arrange(basket_brier)
+write_csv(ridge_probability_grid, file.path(tables, "catalog_ridge_probability_grid.csv"))
 
 logistic_test_pred = predict(
   logistic_fit,
@@ -800,6 +845,7 @@ zero_items = read_csv(
   file.path(tables, "catalog_items.csv"),
   show_col_types = FALSE
 ) |>
+  mutate(predicted_only = hard_predicted_only) |>
   filter(predicted_only == 0) |>
   select(
     item_id,
@@ -834,12 +880,16 @@ bootstrap_data = test_data |>
   mutate(
     pers_pred = pers_test_pred,
     mf_pred = mf_test_pred,
+    rank_pred = rank_test_pred,
+    ridge_pred = ridge_test_pred,
     b_pred = b_test_pred
   ) |>
   filter(!item_id %in% shared) |>
   mutate(
     se_pers = (rating - pers_pred)^2,
     se_mf = (rating - mf_pred)^2,
+    se_rank = (rating - rank_pred)^2,
+    se_ridge = (rating - ridge_pred)^2,
     se_b = (rating - b_pred)^2
   )
 
@@ -849,6 +899,8 @@ person_errors = bootstrap_data |>
     n_ratings = n(),
     se_pers = sum(se_pers),
     se_mf = sum(se_mf),
+    se_rank = sum(se_rank),
+    se_ridge = sum(se_ridge),
     se_b = sum(se_b),
     .groups = "drop"
   )
@@ -861,7 +913,7 @@ person_errors = test_data |>
   ) |>
   mutate(
     across(
-      c(n_ratings, se_pers, se_mf, se_b),
+      c(n_ratings, se_pers, se_mf, se_rank, se_ridge, se_b),
       ~ replace_na(.x, 0)
     )
   ) |>
@@ -879,11 +931,15 @@ rmse_differences = function(data) {
   
   rmse_pers = sqrt(sum(data$se_pers) / n)
   rmse_mf = sqrt(sum(data$se_mf) / n)
+  rmse_rank = sqrt(sum(data$se_rank) / n)
+  rmse_ridge = sqrt(sum(data$se_ridge) / n)
   rmse_b = sqrt(sum(data$se_b) / n)
   
   c(
     pers_vs_mf = rmse_pers - rmse_mf,
-    mf_vs_b = rmse_mf - rmse_b
+    mf_vs_b = rmse_mf - rmse_b,
+    rank_vs_pers = rmse_rank - rmse_pers,
+    rank_vs_ridge = rmse_rank - rmse_ridge
   )
 }
 
@@ -915,22 +971,28 @@ bootstrap_results = as_tibble(
 mf_intervals = tibble(
   comparison = c(
     "Personalized vs MF",
-    "MF vs B-only"
+    "MF vs B-only",
+    "Rank-informed MF vs personalized",
+    "Rank-informed MF vs full-rank ridge"
   ),
   rmse_diff = unname(observed_differences),
   lower = c(
     quantile(bootstrap_results$pers_vs_mf, 0.025),
-    quantile(bootstrap_results$mf_vs_b, 0.025)
+    quantile(bootstrap_results$mf_vs_b, 0.025),
+    quantile(bootstrap_results$rank_vs_pers, 0.025),
+    quantile(bootstrap_results$rank_vs_ridge, 0.025)
   ),
   upper = c(
     quantile(bootstrap_results$pers_vs_mf, 0.975),
-    quantile(bootstrap_results$mf_vs_b, 0.975)
+    quantile(bootstrap_results$mf_vs_b, 0.975),
+    quantile(bootstrap_results$rank_vs_pers, 0.975),
+    quantile(bootstrap_results$rank_vs_ridge, 0.975)
   )
 )
 
 stopifnot(
   nrow(bootstrap_results) == 2000,
-  nrow(mf_intervals) == 2,
+  nrow(mf_intervals) == 4,
   !anyNA(mf_intervals),
   all(mf_intervals$lower <= mf_intervals$upper)
 )

@@ -1,0 +1,2 @@
+model,mf_weight,k,lam_b,lam_f,lam_rank,n_iter,calibration_intercept,calibration_slope
+50% rank MF,0.5,8,2,20,100,20,-4.776503069981385,1.9330801091150587
