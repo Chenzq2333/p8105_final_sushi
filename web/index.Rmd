@@ -2,7 +2,7 @@
 title: "What Should We Order?<br>Optimizing a Sushi Menu for Group Preferences"
 pagetitle: "What Should We Order? Optimizing a Sushi Menu for Group Preferences"
 params:
-  screencast_url: ""
+  screencast_url: "https://www.youtube.com/embed/yl2Wj-cDF7k"
 ---
 
 ```{r setup, include=FALSE}
